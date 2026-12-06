@@ -7,6 +7,7 @@
 [![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
 [![Android TV](https://img.shields.io/badge/Android_TV-7.0%2B-4285F4?style=for-the-badge&logo=androidtv&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%2F11_x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
+[![Linux](https://img.shields.io/badge/Linux-%D0%A3%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B0-1793D1?style=for-the-badge&logo=linux&logoColor=white)](README_LINUX.md)
 [![Core](https://img.shields.io/badge/Core-sing--box_%7C_Xray-8E7CC3?style=for-the-badge)](https://github.com/SagerNet/sing-box)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
 [![Telegram-канал](https://img.shields.io/badge/Telegram-%D0%9A%D0%B0%D0%BD%D0%B0%D0%BB-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/lumix_dev)
@@ -14,9 +15,9 @@
 
 **Русский** · [English](README.en.md)
 
-**Lumix** (`app.querr.lumix`) — быстрый, современный и минималистичный VPN-клиент в эстетике **Material 3 Expressive** для **Android**, **Android TV** и **Windows**.
+**Lumix** (`app.querr.lumix`) — быстрый, современный и минималистичный VPN-клиент в эстетике **Material 3 Expressive** для **Android**, **Android TV**, **Windows** и **Linux**.
 
-[Скачать последнюю версию](https://github.com/querr-dev/Lumix/releases/latest) · [Сообщить об ошибке](https://github.com/querr-dev/Lumix/issues) · [Поддержать проект](https://www.donationalerts.com/r/querrka)
+[Скачать последнюю версию](https://github.com/querr-dev/Lumix/releases/latest) · [Установка на Linux](README_LINUX.md) · [Сообщить об ошибке](https://github.com/querr-dev/Lumix/issues) · [Поддержать проект](https://www.donationalerts.com/r/querrka)
 
 </div>
 
@@ -69,6 +70,11 @@
   - *Системный прокси* (`127.0.0.1:2080`) — лёгкий режим без создания сетевого адаптера.
   - *TUN-интерфейс (`Wintun`)* — системный виртуальный адаптер с поддержкой всего TCP/UDP/QUIC-трафика, защитой от петли маршрутизации и раздельным туннелированием по `.exe`.
 - Современное всплывающее меню в системном трее и горячие клавиши: `Ctrl+K` (подключить/отключить), `Ctrl+P` (пинг серверов), `Ctrl+R` (обновить подписки).
+
+### Linux (Arch Linux / CachyOS · KDE Plasma)
+- Нативная сборка на Compose Multiplatform / Skia с интерфейсом 1 в 1, поддержкой **Wayland / XWayland**, системного акцента **Monet** из KDE (`kdeglobals`), нативных диалогов `kdialog`, системного прокси KDE (`kioslaverc`) и **TUN-режима** через `/dev/net/tun` (`cap_net_admin` / `pkexec`).
+- Хранение конфигов и данных по стандарту XDG: `~/.config/lumix` и `~/.local/share/lumix`.
+- 👉 **[Подробная инструкция по установке и сборке под Linux (README_LINUX.md)](README_LINUX.md)**
 
 ---
 

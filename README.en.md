@@ -7,16 +7,17 @@
 [![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
 [![Android TV](https://img.shields.io/badge/Android_TV-7.0%2B-4285F4?style=for-the-badge&logo=androidtv&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%2F11_x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
+[![Linux](https://img.shields.io/badge/Linux-Install_Guide-1793D1?style=for-the-badge&logo=linux&logoColor=white)](README_LINUX.md)
 [![Core](https://img.shields.io/badge/Core-sing--box_%7C_Xray-8E7CC3?style=for-the-badge)](https://github.com/SagerNet/sing-box)
-[![Telegram Channel](https://img.shields.io/badge/Telegram-Channel-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/lumix_dev)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
+[![Telegram Channel](https://img.shields.io/badge/Telegram-Channel-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/lumix_dev)
 [![Support](https://img.shields.io/badge/Support-DonationAlerts-F57C00?style=for-the-badge)](https://www.donationalerts.com/r/querrka)
 
 [Русский](README.md) · **English**
 
-**Lumix** (`app.querr.lumix`) is a fast, modern, and minimalist VPN client crafted in the **Material 3 Expressive** aesthetic for **Android**, **Android TV**, and **Windows**.
+**Lumix** (`app.querr.lumix`) is a fast, modern, and minimalist VPN client crafted in the **Material 3 Expressive** aesthetic for **Android**, **Android TV**, **Windows**, and **Linux**.
 
-[Download Latest Release](https://github.com/querr-dev/Lumix/releases/latest) · [Report an Issue](https://github.com/querr-dev/Lumix/issues) · [Support the Project](https://www.donationalerts.com/r/querrka)
+[Download Latest Release](https://github.com/querr-dev/Lumix/releases/latest) · [Linux Install Guide](README_LINUX.md) · [Report an Issue](https://github.com/querr-dev/Lumix/issues) · [Support the Project](https://www.donationalerts.com/r/querrka)
 
 </div>
 
@@ -69,6 +70,11 @@
   - *System Proxy* (`127.0.0.1:2080`) — lightweight proxy mode without virtual network adapters.
   - *TUN Interface (`Wintun`)* — system-wide Layer 3 virtual adapter handling all TCP/UDP/QUIC traffic with routing-loop protection and `.exe` split tunneling.
 - Modern Material 3 system tray popup and global shortcuts: `Ctrl+K` (connect/disconnect), `Ctrl+P` (ping servers), `Ctrl+R` (refresh subscriptions).
+
+### Linux (Arch Linux / CachyOS · KDE Plasma)
+- Native Compose Multiplatform / Skia build with the exact 1:1 UI, **Wayland / XWayland** support, **KDE Plasma Monet** accent color sync (`kdeglobals`), native `kdialog` file pickers, KDE system proxy (`kioslaverc`), and **TUN mode** via `/dev/net/tun` (`cap_net_admin` / `pkexec`).
+- Standard XDG directories: `~/.config/lumix` and `~/.local/share/lumix`.
+- 👉 **[Linux Installation & Build Guide (README_LINUX.md)](README_LINUX.md)**
 
 ---
 
