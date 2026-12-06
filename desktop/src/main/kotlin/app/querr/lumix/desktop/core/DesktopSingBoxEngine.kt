@@ -5,6 +5,7 @@ import app.querr.lumix.desktop.model.DesktopPingType
 import app.querr.lumix.desktop.model.DesktopRoutingMode
 import app.querr.lumix.desktop.model.DesktopServerProfile
 import app.querr.lumix.desktop.model.DesktopTunnelMode
+import app.querr.lumix.desktop.platform.DesktopPlatform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -60,7 +61,8 @@ import java.util.concurrent.TimeUnit
  *   system internet, and provides real QUIC/proxy ping bypassing active `LumixTUN`.
  */
 class DesktopSingBoxEngine(
-    private val appDataDir: File,
+    private val configDir: File,
+    private val appDataDir: File = configDir,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; isLenient = true }
@@ -98,32 +100,32 @@ class DesktopSingBoxEngine(
 
     fun resolveCoreExecutable(engine: DesktopCoreEngine): File? {
         val binName = engine.binaryName
+        val platFolder = DesktopPlatform.platformResourceFolder
         val candidates = buildList {
             System.getProperty("compose.application.resources.dir")?.let { dir ->
                 add(File(dir, binName))
             }
+            add(File(appDataDir, "bin/$binName"))
             add(File(System.getProperty("user.dir"), "app/resources/$binName"))
             add(File(System.getProperty("user.dir"), "resources/$binName"))
-            add(File(System.getProperty("user.dir"), "desktop/resources/windows/$binName"))
+            add(File(System.getProperty("user.dir"), "desktop/resources/$platFolder/$binName"))
             add(File(System.getProperty("user.dir"), binName))
+            DesktopPlatform.findInSystemPath(binName)?.let { add(it) }
         }
-        return candidates.firstOrNull { it.exists() && it.isFile }
+        val found = candidates.firstOrNull { it.exists() && it.isFile }
+        if (found != null) {
+            DesktopPlatform.ensureExecutable(found)
+        }
+        return found
     }
 
     fun resolveSingBoxExecutable(): File? = resolveCoreExecutable(DesktopCoreEngine.SING_BOX)
 
     fun resolveXrayExecutable(): File? = resolveCoreExecutable(DesktopCoreEngine.XRAY)
 
-    private fun isRunningAsAdmin(): Boolean = runCatching {
-        ProcessBuilder("cmd", "/c", "net session >nul 2>&1").start().waitFor() == 0
-    }.getOrDefault(false)
+    private fun isRunningAsAdmin(): Boolean = DesktopPlatform.isElevated()
 
-    private fun isPidRunning(pid: Long): Boolean = runCatching {
-        val proc = ProcessBuilder("tasklist", "/NH", "/FI", "PID eq $pid").redirectErrorStream(true).start()
-        val out = proc.inputStream.bufferedReader().readText()
-        proc.waitFor()
-        out.contains(pid.toString())
-    }.getOrDefault(false)
+    private fun isPidRunning(pid: Long): Boolean = DesktopPlatform.isPidRunning(pid)
 
     private fun isLocalPortListening(port: Int): Boolean = runCatching {
         Socket().use { s ->
@@ -177,20 +179,21 @@ class DesktopSingBoxEngine(
             runCatching {
                 val stalePid = pidFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull()
                 if (stalePid != null && isPidRunning(stalePid)) {
-                    ProcessBuilder("taskkill", "/F", "/PID", stalePid.toString())
-                        .redirectErrorStream(true).start().waitFor()
+                    DesktopPlatform.terminatePid(stalePid, elevatedFallback = false)
                 }
                 pidFile.delete()
             }
         }
         if (assetDir != null && !preservePingProcess) {
             val targetDir = assetDir.absolutePath.lowercase()
+            val sbSuffix = "${File.separator}${DesktopCoreEngine.SING_BOX.binaryName}".lowercase()
+            val xrSuffix = "${File.separator}${DesktopCoreEngine.XRAY.binaryName}".lowercase()
             runCatching {
                 ProcessHandle.allProcesses().forEach { ph ->
                     val cmd = ph.info().command().orElse(null)?.lowercase() ?: return@forEach
                     val argsLine = ph.info().arguments().orElse(emptyArray()).joinToString(" ").lowercase()
                     if ("ping-check" in argsLine) return@forEach
-                    if ((cmd.endsWith("\\sing-box.exe") || cmd.endsWith("\\xray.exe")) && cmd.startsWith(targetDir)) {
+                    if ((cmd.endsWith(sbSuffix) || cmd.endsWith(xrSuffix)) && cmd.startsWith(targetDir)) {
                         runCatching { ph.destroyForcibly() }
                     }
                 }
@@ -243,6 +246,7 @@ class DesktopSingBoxEngine(
                 appendLog("Транспорт ${hydrated.network.uppercase()}: автоматически задействован Xray-транспорт")
             }
 
+            configDir.mkdirs()
             appDataDir.mkdirs()
             val anyAssetDir = (resolveSingBoxExecutable() ?: resolveXrayExecutable())?.parentFile
             killStaleCoreProcesses(anyAssetDir)
@@ -260,7 +264,7 @@ class DesktopSingBoxEngine(
 
             if (!useXrayBackend) {
                 val sbBinary = resolveSingBoxExecutable()
-                    ?: error("Не найден бинарник ядра sing-box.exe")
+                    ?: error("Не найден бинарник ядра ${DesktopCoreEngine.SING_BOX.binaryName}")
                 startSingBoxNative(
                     profile = hydrated,
                     binary = sbBinary,
@@ -276,10 +280,10 @@ class DesktopSingBoxEngine(
                 )
             } else {
                 val xrBinary = resolveXrayExecutable()
-                    ?: error("Не найден бинарник ядра xray.exe")
+                    ?: error("Не найден бинарник ядра ${DesktopCoreEngine.XRAY.binaryName}")
                 val sbBinary = if (tunnelMode == DesktopTunnelMode.TUN) {
                     resolveSingBoxExecutable()
-                        ?: error("Для TUN-режима требуется sing-box.exe")
+                        ?: error("Для TUN-режима требуется ${DesktopCoreEngine.SING_BOX.binaryName}")
                 } else {
                     null
                 }
@@ -352,9 +356,9 @@ class DesktopSingBoxEngine(
         splitTunnelAllowListMode: Boolean,
         onUnexpectedExit: (String) -> Unit,
     ) {
-        val isAdmin = isRunningAsAdmin()
-        val needUacForTun = tunnelMode == DesktopTunnelMode.TUN && !isAdmin
-        val configFile = File(appDataDir, "sing-box-config.json")
+        val hasTunPrivs = DesktopPlatform.hasTunCapability(binary)
+        val needElevationForTun = tunnelMode == DesktopTunnelMode.TUN && !hasTunPrivs
+        val configFile = File(configDir, "sing-box-config.json")
 
         // Stage 1: Validate config via `sing-box check`
         val configJson = buildSingBoxConfigJson(
@@ -364,7 +368,7 @@ class DesktopSingBoxEngine(
             mixedPort = chosenPort,
             splitTunnelApps = splitTunnelApps,
             splitTunnelAllowListMode = splitTunnelAllowListMode,
-            logFilePath = if (needUacForTun) logFile.absolutePath else null,
+            logFilePath = if (needElevationForTun) logFile.absolutePath else null,
         )
         configFile.writeText(configJson, StandardCharsets.UTF_8)
 
@@ -372,7 +376,7 @@ class DesktopSingBoxEngine(
         runSingBoxCheckOrThrow(binary, assetDir, configFile)
 
         // Stage 2: Start sing-box process
-        if (!needUacForTun) {
+        if (!needElevationForTun) {
             appendLog("Запуск ядра sing-box (${if (tunnelMode == DesktopTunnelMode.TUN) "TUN" else "Системный прокси"})…")
             val proc = launchMonitoredProcess(
                 command = listOf(
@@ -393,6 +397,8 @@ class DesktopSingBoxEngine(
             )
             directProcess = proc
             launchedPid = proc.pid()
+        } else if (DesktopPlatform.isLinux) {
+            launchSingBoxViaPkexec(binary, assetDir, configFile, pidFile, logFile, chosenPort)
         } else {
             launchSingBoxViaUac(binary, assetDir, configFile, pidFile, logFile, chosenPort)
         }
@@ -412,18 +418,18 @@ class DesktopSingBoxEngine(
         appendLog("Туннель активен · отклик ${rttMs} мс (${profile.serverAddress}:${profile.serverPort})")
 
         if (tunnelMode == DesktopTunnelMode.SYSTEM_PROXY) {
-            setWindowsSystemProxy(enabled = true, port = chosenPort)
+            val msg = DesktopPlatform.setSystemProxy(enabled = true, port = chosenPort)
             proxyConfiguredByUs = true
-            appendLog("Системный прокси Windows включён (127.0.0.1:$chosenPort)")
+            appendLog(msg)
         } else if (proxyConfiguredByUs) {
-            setWindowsSystemProxy(enabled = false, port = chosenPort)
+            DesktopPlatform.setSystemProxy(enabled = false, port = chosenPort)
             proxyConfiguredByUs = false
         }
 
         startProcessMonitor(
             engineLabel = "sing-box",
             chosenPort = chosenPort,
-            logFile = if (needUacForTun) logFile else null,
+            logFile = if (needElevationForTun) logFile else null,
             onUnexpectedExit = onUnexpectedExit,
         )
     }
@@ -445,7 +451,7 @@ class DesktopSingBoxEngine(
     ) {
         val xrayHttpPort = chosenPort
         val xraySocksPort = chosenPort + 1
-        val xrayConfigFile = File(appDataDir, "xray-config.json")
+        val xrayConfigFile = File(configDir, "xray-config.json")
         val xrayJson = buildXrayConfigJson(
             profile = profile,
             routingMode = routingMode,
@@ -496,12 +502,17 @@ class DesktopSingBoxEngine(
         }
         appendLog("Туннель Xray активен · отклик ${rttMs} мс")
 
-        // 3. In TUN mode, start sing-box LumixTUN -> Xray SOCKS5 bridge; in SYSTEM_PROXY mode, set Windows proxy
+        // 3. In TUN mode, start sing-box LumixTUN -> Xray SOCKS5 bridge; in SYSTEM_PROXY mode, set OS proxy
         if (tunnelMode == DesktopTunnelMode.TUN && singBoxBinary != null) {
-            if (!isRunningAsAdmin()) {
-                error("Для режима TUN запустите Lumix от имени администратора или выберите «Системный прокси»")
+            if (!DesktopPlatform.hasTunCapability(singBoxBinary)) {
+                val hint = if (DesktopPlatform.isLinux) {
+                    "Для TUN-режима выдайте права: sudo setcap cap_net_admin,cap_net_bind_service=+ep ${singBoxBinary.absolutePath} или выберите «Системный прокси»"
+                } else {
+                    "Для режима TUN запустите Lumix от имени администратора или выберите «Системный прокси»"
+                }
+                error(hint)
             }
-            val bridgeCfgFile = File(appDataDir, "sing-box-tun-bridge.json")
+            val bridgeCfgFile = File(configDir, "sing-box-tun-bridge.json")
             val bridgeJson = buildSingBoxTunBridgeConfigJson(
                 upstreamServerAddress = profile.serverAddress,
                 xraySocksPort = xraySocksPort,
@@ -548,13 +559,13 @@ class DesktopSingBoxEngine(
                 error("Не удалось поднять TUN-интерфейс LumixTUN (код ${bProc.exitValue()})")
             }
             if (proxyConfiguredByUs) {
-                setWindowsSystemProxy(enabled = false, port = xrayHttpPort)
+                DesktopPlatform.setSystemProxy(enabled = false, port = xrayHttpPort)
                 proxyConfiguredByUs = false
             }
         } else {
-            setWindowsSystemProxy(enabled = true, port = xrayHttpPort)
+            val msg = DesktopPlatform.setSystemProxy(enabled = true, port = xrayHttpPort)
             proxyConfiguredByUs = true
-            appendLog("Системный прокси Windows включён (127.0.0.1:$xrayHttpPort)")
+            appendLog(msg)
         }
 
         startProcessMonitor(
@@ -650,6 +661,72 @@ class DesktopSingBoxEngine(
         error(lastFailureDetail.ifBlank { "Не удалось запустить $label" })
     }
 
+    private fun launchSingBoxViaPkexec(
+        binary: File,
+        assetDir: File,
+        configFile: File,
+        pidFile: File,
+        logFile: File,
+        chosenPort: Int,
+    ) {
+        if (!DesktopPlatform.commandExists("pkexec")) {
+            error("Для TUN-режима установите polkit (pkexec) или выполните: sudo setcap cap_net_admin,cap_net_bind_service=+ep ${binary.absolutePath}")
+        }
+        appendLog("Запрос прав Polkit (pkexec) для TUN-режима sing-box…")
+        val pb = ProcessBuilder(
+            "pkexec",
+            binary.absolutePath,
+            "--disable-color",
+            "run",
+            "-D",
+            appDataDir.absolutePath,
+            "-c",
+            configFile.absolutePath,
+        )
+            .directory(assetDir)
+            .redirectErrorStream(true)
+        val proc = pb.start()
+        directProcess = proc
+        launchedPid = proc.pid()
+        runCatching { pidFile.writeText(proc.pid().toString(), StandardCharsets.US_ASCII) }
+
+        outputReaderJob?.cancel()
+        outputReaderJob = scope.launch {
+            runCatching {
+                proc.inputStream.bufferedReader(StandardCharsets.UTF_8).useLines { lines ->
+                    lines.forEach { rawLine ->
+                        val clean = stripAnsi(rawLine)
+                        if (clean.isNotEmpty()) {
+                            recentStderrBuffer.add(clean)
+                            while (recentStderrBuffer.size > 50) recentStderrBuffer.removeAt(0)
+                            appendLog(clean)
+                            runCatching { logFile.appendText("$clean\n", StandardCharsets.UTF_8) }
+                        }
+                    }
+                }
+            }
+        }
+
+        var started = false
+        repeat(40) {
+            if (!proc.isAlive) return@repeat
+            if (isLocalPortListening(chosenPort)) {
+                started = true
+                return@repeat
+            }
+            Thread.sleep(250)
+        }
+        if (!started) {
+            val logContent = runCatching { logFile.readText(StandardCharsets.UTF_8) }.getOrDefault("")
+            val fallback = if (!proc.isAlive) {
+                "Запрос Polkit отменён или sing-box завершился (код ${proc.exitValue()}). Совет: sudo setcap cap_net_admin,cap_net_bind_service=+ep ${binary.absolutePath}"
+            } else {
+                "sing-box не запустился в режиме TUN"
+            }
+            error(extractRealErrorMessage(recentStderrBuffer.joinToString("\n").ifBlank { logContent }, fallback = fallback))
+        }
+    }
+
     private fun launchSingBoxViaUac(
         binary: File,
         assetDir: File,
@@ -724,7 +801,7 @@ class DesktopSingBoxEngine(
                 val bridgeAlive = bridgeProcess?.isAlive ?: true
                 if ((!primaryAlive || !bridgeAlive) && !isStopping) {
                     if (proxyConfiguredByUs) {
-                        setWindowsSystemProxy(enabled = false, port = chosenPort)
+                        DesktopPlatform.setSystemProxy(enabled = false, port = chosenPort)
                         proxyConfiguredByUs = false
                     }
                     val detail = extractRealErrorMessage(
@@ -762,9 +839,7 @@ class DesktopSingBoxEngine(
 
         listOfNotNull(launchedBridgePid, launchedPid).forEach { pid ->
             if (isPidRunning(pid)) {
-                runCatching {
-                    ProcessBuilder("taskkill", "/F", "/PID", pid.toString()).redirectErrorStream(true).start().waitFor()
-                }
+                DesktopPlatform.terminatePid(pid, elevatedFallback = activeWasTun)
             }
         }
         launchedBridgePid = null
@@ -774,9 +849,9 @@ class DesktopSingBoxEngine(
         killStaleCoreProcesses(assetDir, preservePingProcess = true)
 
         if (proxyConfiguredByUs) {
-            setWindowsSystemProxy(enabled = false, port = activeHttpPort)
+            val msg = DesktopPlatform.setSystemProxy(enabled = false, port = activeHttpPort)
             proxyConfiguredByUs = false
-            appendLog("Системный прокси Windows отключён")
+            appendLog(msg)
         }
     }
 
@@ -1314,10 +1389,10 @@ class DesktopSingBoxEngine(
             putJsonObject("route") {
                 putJsonArray("rules") {
                     add(buildJsonObject { put("action", "sniff") })
-                    // Prevent TUN routing loop: xray.exe and its upstream server always exit directly!
+                    // Prevent TUN routing loop: xray and its upstream server always exit directly!
                     add(
                         buildJsonObject {
-                            putJsonArray("process_name") { add("xray.exe") }
+                            putJsonArray("process_name") { add(DesktopCoreEngine.XRAY.binaryName) }
                             put("outbound", "direct")
                         },
                     )
@@ -1646,28 +1721,6 @@ class DesktopSingBoxEngine(
     // =========================================================================
     // Xray-core (Beta & Native XHTTP Transport) Config Builder
     // =========================================================================
-
-    private fun setWindowsSystemProxy(enabled: Boolean, port: Int) {
-        val regPath = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"
-        runCatching {
-            if (enabled) {
-                ProcessBuilder("reg", "add", regPath, "/v", "ProxyEnable", "/t", "REG_DWORD", "/d", "1", "/f").start().waitFor()
-                ProcessBuilder("reg", "add", regPath, "/v", "ProxyServer", "/t", "REG_SZ", "/d", "127.0.0.1:$port", "/f").start().waitFor()
-                ProcessBuilder(
-                    "reg", "add", regPath, "/v", "ProxyOverride", "/t", "REG_SZ",
-                    "/d", "localhost;127.*;10.*;172.16.*;192.168.*;*.local;<local>", "/f",
-                ).start().waitFor()
-            } else {
-                ProcessBuilder("reg", "add", regPath, "/v", "ProxyEnable", "/t", "REG_DWORD", "/d", "0", "/f").start().waitFor()
-            }
-            val ps = """
-                Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class WinInet { [DllImport("wininet.dll", SetLastError=true)] public static extern bool InternetSetOption(IntPtr hInternet, int dwOption, IntPtr lpBuffer, int dwBufferLength); }'
-                [WinInet]::InternetSetOption([IntPtr]::Zero, 39, [IntPtr]::Zero, 0) | Out-Null
-                [WinInet]::InternetSetOption([IntPtr]::Zero, 37, [IntPtr]::Zero, 0) | Out-Null
-            """.trimIndent()
-            ProcessBuilder("powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps).start().waitFor()
-        }
-    }
 
     fun buildXrayConfigJson(
         profile: DesktopServerProfile,

@@ -101,8 +101,8 @@ import app.querr.lumix.desktop.model.DesktopServerProfile
 import app.querr.lumix.desktop.model.DesktopSubscription
 import app.querr.lumix.desktop.model.DesktopTrafficStats
 import app.querr.lumix.desktop.model.DesktopVpnState
+import app.querr.lumix.desktop.platform.DesktopPlatform
 import kotlinx.coroutines.delay
-import java.awt.Desktop
 import java.net.URI
 import kotlin.math.PI
 import kotlin.math.abs
@@ -208,19 +208,7 @@ val TelegramPaperPlaneVector: ImageVector by lazy {
 fun openExternalUrlOnWindows(url: String) {
     val trimmed = url.trim()
     if (trimmed.isEmpty()) return
-    val openedViaDesktop = runCatching {
-        if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-            Desktop.getDesktop().browse(URI(trimmed))
-            true
-        } else {
-            false
-        }
-    }.getOrDefault(false)
-    if (!openedViaDesktop) {
-        runCatching {
-            ProcessBuilder("cmd", "/c", "start", "", trimmed).start()
-        }
-    }
+    DesktopPlatform.openExternalUrl(trimmed)
 }
 
 private fun isTelegramSupportUrl(url: String?): Boolean {

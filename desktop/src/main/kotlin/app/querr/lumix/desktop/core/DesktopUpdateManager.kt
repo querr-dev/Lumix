@@ -1,5 +1,6 @@
 package app.querr.lumix.desktop.core
 
+import app.querr.lumix.desktop.platform.DesktopPlatform
 import app.querr.lumix.desktop.ui.LUMIX_GITHUB_URL
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,7 @@ data class DesktopUpdateManifestDto(
     val releasePageUrl: String = LUMIX_GITHUB_URL,
     val changelog: String = "",
     val windows: DesktopUpdatePlatformAsset? = null,
+    val linux: DesktopUpdatePlatformAsset? = null,
 )
 
 data class DesktopAvailableUpdate(
@@ -147,12 +149,12 @@ class DesktopUpdateManager(
                         return@fold
                     }
 
-                    val winAsset = manifest.windows
-                    val url = winAsset?.url?.takeIf { it.isNotBlank() }
+                    val platformAsset = if (DesktopPlatform.isLinux) manifest.linux else manifest.windows
+                    val url = platformAsset?.url?.takeIf { it.isNotBlank() }
                     if (url == null) {
                         _state.value = DesktopAppUpdateState.Idle
                         if (manual) {
-                            onMessage("Найдена версия ${manifest.versionName}, но установщик Windows ещё не опубликован")
+                            onMessage("Найдена версия ${manifest.versionName}, но пакет для ${DesktopPlatform.osDisplayName} ещё не опубликован")
                         }
                         return@fold
                     }
@@ -161,10 +163,10 @@ class DesktopUpdateManager(
                     val available = DesktopAvailableUpdate(
                         currentVersion = LUMIX_DESKTOP_VERSION,
                         latestVersion = manifest.versionName,
-                        changelog = manifest.changelog.ifBlank { "Доступна новая версия Lumix ${manifest.versionName} для Windows." },
+                        changelog = manifest.changelog.ifBlank { "Доступна новая версия Lumix ${manifest.versionName} для ${DesktopPlatform.osDisplayName}." },
                         downloadUrl = url,
-                        sha256 = winAsset.sha256.trim(),
-                        sizeBytes = winAsset.sizeBytes,
+                        sha256 = platformAsset.sha256.trim(),
+                        sizeBytes = platformAsset.sizeBytes,
                         releasePageUrl = manifest.releasePageUrl.ifBlank { LUMIX_GITHUB_URL },
                         isMandatory = mandatory,
                     )
@@ -219,9 +221,15 @@ class DesktopUpdateManager(
 
             val downloadResult = runCatching {
                 val updatesDir = File(appDataDir, "updates").apply { mkdirs() }
-                val targetExe = File(updatesDir, "Lumix-Windows-Setup-${update.latestVersion}.exe")
+                val fileName = if (DesktopPlatform.isLinux) {
+                    val urlName = update.downloadUrl.substringAfterLast('/').substringBefore('?').takeIf { it.isNotBlank() }
+                    urlName ?: "Lumix-Linux-${update.latestVersion}.AppImage"
+                } else {
+                    "Lumix-Windows-Setup-${update.latestVersion}.exe"
+                }
+                val targetFile = File(updatesDir, fileName)
                 updatesDir.listFiles()?.forEach { old ->
-                    if (old != targetExe) runCatching { old.delete() }
+                    if (old != targetFile) runCatching { old.delete() }
                 }
 
                 val req = Request.Builder()
@@ -240,7 +248,7 @@ class DesktopUpdateManager(
                     var lastEmitMs = 0L
 
                     body.byteStream().use { input ->
-                        FileOutputStream(targetExe).use { output ->
+                        FileOutputStream(targetFile).use { output ->
                             val buf = ByteArray(64 * 1024)
                             while (isActive) {
                                 val read = input.read(buf)
@@ -265,39 +273,58 @@ class DesktopUpdateManager(
                     }
 
                     if (!isActive) {
-                        targetExe.delete()
+                        targetFile.delete()
                         error("Скачивание отменено")
                     }
 
-                    // Verify Windows PE 'MZ' header
-                    if (targetExe.length() < 4096L || !hasWindowsPeMagic(targetExe)) {
-                        targetExe.delete()
-                        error("Скачанный файл не является корректным установщиком Windows (.exe)")
+                    if (DesktopPlatform.isLinux) {
+                        if (targetFile.length() < 4096L || !hasLinuxPackageMagic(targetFile)) {
+                            targetFile.delete()
+                            error("Скачанный файл не является корректным пакетом Linux (AppImage / tar.gz)")
+                        }
+                        DesktopPlatform.ensureExecutable(targetFile)
+                    } else {
+                        // Verify Windows PE 'MZ' header
+                        if (targetFile.length() < 4096L || !hasWindowsPeMagic(targetFile)) {
+                            targetFile.delete()
+                            error("Скачанный файл не является корректным установщиком Windows (.exe)")
+                        }
                     }
 
                     if (update.sha256.isNotBlank()) {
                         val actualHex = digest.digest().joinToString("") { "%02x".format(it) }
                         if (!actualHex.equals(update.sha256, ignoreCase = true)) {
-                            targetExe.delete()
+                            targetFile.delete()
                             error("Контрольная сумма SHA-256 установщика не совпала")
                         }
                     }
-                    targetExe
+                    targetFile
                 }
             }
 
             downloadResult.fold(
-                onSuccess = { installerExe ->
+                onSuccess = { downloadedPkg ->
                     _state.value = DesktopAppUpdateState.Installing(update)
                     runCatching {
                         onStopEngineBeforeInstall()
-                        ProcessBuilder(
-                            installerExe.absolutePath,
-                            "/VERYSILENT",
-                            "/SUPPRESSMSGBOXES",
-                            "/NORESTART",
-                        ).start()
-                        exitProcess(0)
+                        if (DesktopPlatform.isLinux) {
+                            if (downloadedPkg.name.endsWith(".AppImage", ignoreCase = true)) {
+                                ProcessBuilder(downloadedPkg.absolutePath).start()
+                                exitProcess(0)
+                            } else {
+                                DesktopPlatform.openExternalUrl(downloadedPkg.parentFile.toURI().toString())
+                                _state.value = DesktopAppUpdateState.Idle
+                                onMessage("Обновление сохранено в ${downloadedPkg.absolutePath}")
+                            }
+                        } else {
+                            ProcessBuilder(
+                                downloadedPkg.absolutePath,
+                                "/VERYSILENT",
+                                "/SUPPRESSMSGBOXES",
+                                "/NORESTART",
+                            ).start()
+                            exitProcess(0)
+                        }
                     }.onFailure { err ->
                         _state.value = DesktopAppUpdateState.Error(
                             message = "Не удалось запустить установщик: ${err.message ?: "ошибка"}",
@@ -322,6 +349,20 @@ class DesktopUpdateManager(
             val b0 = raf.read()
             val b1 = raf.read()
             b0 == 'M'.code && b1 == 'Z'.code
+        }
+    }.getOrDefault(false)
+
+    private fun hasLinuxPackageMagic(file: File): Boolean = runCatching {
+        RandomAccessFile(file, "r").use { raf ->
+            val b0 = raf.read()
+            val b1 = raf.read()
+            val b2 = raf.read()
+            val b3 = raf.read()
+            val isElf = b0 == 0x7F && b1 == 'E'.code && b2 == 'L'.code && b3 == 'F'.code
+            val isGzip = b0 == 0x1F && b1 == 0x8B
+            val isXz = b0 == 0xFD && b1 == '7'.code && b2 == 'z'.code && b3 == 'X'.code
+            val isZstd = b0 == 0x28 && b1 == 0xB5 && b2 == 0x2F && b3 == 0xFD
+            isElf || isGzip || isXz || isZstd
         }
     }.getOrDefault(false)
 

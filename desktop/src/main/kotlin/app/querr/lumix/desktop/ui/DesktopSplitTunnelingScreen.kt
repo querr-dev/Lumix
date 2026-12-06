@@ -45,21 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-
-private val PopularWindowsApps = listOf(
-    "chrome.exe",
-    "msedge.exe",
-    "firefox.exe",
-    "opera.exe",
-    "brave.exe",
-    "yandex.exe",
-    "telegram.exe",
-    "discord.exe",
-    "steam.exe",
-    "spotify.exe",
-    "code.exe",
-    "qbittorrent.exe",
-)
+import app.querr.lumix.desktop.platform.DesktopPlatform
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,10 +63,10 @@ fun DesktopSplitTunnelingScreen(
     val corner = if (LumixDesktopStyle.isExpressive) 20.dp else 12.dp
 
     val allApps = remember(selectedApps, runningProcesses, searchQuery) {
-        val merged = (selectedApps + PopularWindowsApps + runningProcesses)
-            .map { it.lowercase() }
+        val merged = (selectedApps + DesktopPlatform.popularSplitTunnelApps + runningProcesses)
+            .map { if (DesktopPlatform.isWindows) it.lowercase() else it }
             .distinct()
-            .sortedWith(compareByDescending<String> { it in selectedApps }.thenBy { it })
+            .sortedWith(compareByDescending<String> { it in selectedApps }.thenBy { it.lowercase() })
         if (searchQuery.isBlank()) merged
         else merged.filter { it.contains(searchQuery, ignoreCase = true) }
     }
@@ -126,7 +112,7 @@ fun DesktopSplitTunnelingScreen(
                 )
             }
 
-            // Manual .exe input
+            // Manual process input
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -135,16 +121,19 @@ fun DesktopSplitTunnelingScreen(
                 OutlinedTextField(
                     value = manualExe,
                     onValueChange = { manualExe = it },
-                    placeholder = { Text("Добавить вручную (например, game.exe)") },
+                    placeholder = {
+                        Text(
+                            if (DesktopPlatform.isLinux) "Добавить вручную (например, firefox)"
+                            else "Добавить вручную (например, game.exe)",
+                        )
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f),
                 )
                 FilledTonalIconButton(
                     onClick = {
-                        val cleaned = manualExe.trim().lowercase().let {
-                            if (it.isNotEmpty() && !it.endsWith(".exe")) "$it.exe" else it
-                        }
+                        val cleaned = DesktopPlatform.normalizeSplitProcessName(manualExe)
                         if (cleaned.isNotEmpty()) {
                             if (cleaned !in selectedApps) onToggleApp(cleaned)
                             manualExe = ""

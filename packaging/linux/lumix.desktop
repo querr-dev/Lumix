@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Lumix
+GenericName=VPN Client
+Comment=Material 3 Expressive VPN client (sing-box & Xray)
+Exec=lumix %U
+Icon=lumix
+Terminal=false
+Categories=Network;Security;
+StartupNotify=true
+StartupWMClass=app-querr-lumix-desktop-MainKt
+Keywords=vpn;proxy;sing-box;vless;hysteria;xray;lumix;

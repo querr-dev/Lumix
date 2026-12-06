@@ -22,17 +22,30 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.kotlinx.serialization.json)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
 
 compose.desktop {
     application {
         mainClass = "app.querr.lumix.desktop.MainKt"
 
+        jvmArgs(
+            "-Dawt.useSystemAAFontSettings=on",
+            "-Dswing.aatext=true",
+        )
+
         nativeDistributions {
-            targetFormats(TargetFormat.Exe, TargetFormat.Msi)
+            targetFormats(
+                TargetFormat.Exe,
+                TargetFormat.Msi,
+                TargetFormat.AppImage,
+                TargetFormat.Deb,
+            )
             packageName = "Lumix"
             packageVersion = "1.0.1"
-            description = "Lumix VPN Client for Windows"
+            description = "Lumix VPN Client for Windows & Linux"
             vendor = "Querr"
             copyright = "© 2026 Querr"
 
@@ -52,6 +65,16 @@ compose.desktop {
                 iconFile.set(project.file("src/main/resources/lumix.ico"))
                 menuGroup = "Querr\\Lumix"
                 shortcut = true
+            }
+
+            linux {
+                iconFile.set(project.file("src/main/resources/lumix.png"))
+                packageName = "lumix"
+                menuGroup = "Network"
+                appCategory = "Network"
+                shortcut = true
+                rpmLicenseType = "GPL-3.0-only"
+                debMaintainer = "querr-dev"
             }
         }
     }

@@ -1,26 +1,30 @@
 package app.querr.lumix.desktop.model
 
+import app.querr.lumix.desktop.platform.DesktopPlatform
 import kotlinx.serialization.Serializable
 
 @Serializable
 enum class DesktopCoreEngine(
     val title: String,
-    val binaryName: String,
+    private val baseBinaryName: String,
     val isBeta: Boolean,
     val subtitle: String,
 ) {
     SING_BOX(
         title = "sing-box",
-        binaryName = "sing-box.exe",
+        baseBinaryName = "sing-box",
         isBeta = false,
         subtitle = "Основной рекомендуемый движок (VLESS, Hysteria / Hysteria 2, TUIC, WireGuard, Trojan, VMess, SS)",
     ),
     XRAY(
         title = "Xray",
-        binaryName = "xray.exe",
+        baseBinaryName = "xray",
         isBeta = true,
         subtitle = "Альтернативный движок Xray-core (VLESS, VMess, Trojan, Shadowsocks)",
     );
+
+    val binaryName: String
+        get() = DesktopPlatform.executableFileName(baseBinaryName)
 
     fun supportsNatively(protocol: String): Boolean = when (this) {
         SING_BOX -> true
@@ -58,10 +62,17 @@ object DesktopAutoSelectExclusionRules {
 }
 
 @Serializable
-enum class DesktopRoutingMode(val title: String, val shortTitle: String, val subtitle: String) {
+enum class DesktopRoutingMode(val title: String, val shortTitle: String, private val rawSubtitle: String) {
     ALL_TRAFFIC("Весь трафик", "Весь трафик", "Весь трафик направляется через VPN-туннель"),
     BYPASS_RU_AND_LAN("Обход РФ и LAN", "РФ", "Российские и локальные адреса идут напрямую"),
-    PER_APP("Приложения", "Приложения", "Раздельное туннелирование по выбранным .exe"),
+    PER_APP("Приложения", "Приложения", "Раздельное туннелирование по выбранным приложениям");
+
+    val subtitle: String
+        get() = if (this == PER_APP && DesktopPlatform.isWindows) {
+            "Раздельное туннелирование по выбранным .exe"
+        } else {
+            rawSubtitle
+        }
 }
 
 @Serializable
@@ -71,9 +82,20 @@ enum class DesktopPingType(val title: String) {
 }
 
 @Serializable
-enum class DesktopTunnelMode(val title: String, val subtitle: String) {
-    SYSTEM_PROXY("Системный прокси", "Настройка системного прокси Windows (127.0.0.1:2080), без виртуального адаптера"),
-    TUN("TUN-интерфейс", "Системный виртуальный сетевой адаптер Wintun (весь TCP/UDP/QUIC трафик)"),
+enum class DesktopTunnelMode(val title: String, private val winSubtitle: String, private val linuxSubtitle: String) {
+    SYSTEM_PROXY(
+        title = "Системный прокси",
+        winSubtitle = "Настройка системного прокси Windows (127.0.0.1:2080), без виртуального адаптера",
+        linuxSubtitle = "Настройка системного прокси KDE / Linux (127.0.0.1:2080), без виртуального адаптера",
+    ),
+    TUN(
+        title = "TUN-интерфейс",
+        winSubtitle = "Системный виртуальный сетевой адаптер Wintun (весь TCP/UDP/QUIC трафик)",
+        linuxSubtitle = "Системный виртуальный интерфейс /dev/net/tun (весь TCP/UDP/QUIC трафик)",
+    );
+
+    val subtitle: String
+        get() = if (DesktopPlatform.isLinux) linuxSubtitle else winSubtitle
 }
 
 sealed interface DesktopVpnState {

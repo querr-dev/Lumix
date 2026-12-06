@@ -117,6 +117,7 @@ import app.querr.lumix.desktop.model.DesktopRoutingMode
 import app.querr.lumix.desktop.model.DesktopServerProfile
 import app.querr.lumix.desktop.model.DesktopSubscription
 import app.querr.lumix.desktop.model.DesktopTunnelMode
+import app.querr.lumix.desktop.platform.DesktopPlatform
 import java.nio.charset.StandardCharsets
 
 private sealed interface DesktopRoute {
@@ -1442,7 +1443,7 @@ private fun MobileSettingsView(
                 }
             }
 
-            Text("Режим подключения Windows", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp))
+            Text("Режим подключения ${DesktopPlatform.osDisplayName}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp))
             DesktopTunnelMode.entries.forEach { mode ->
                 val selected = settings.tunnelMode == mode
                 Surface(
@@ -1484,7 +1485,7 @@ private fun MobileSettingsView(
                         Text("Логи ядра $activeEngineLabel", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
                             if (activeBinaryAvailable) {
-                                "${settings.coreEngine.binaryName} готов · данные в %LOCALAPPDATA%\\Querr\\Lumix"
+                                "${settings.coreEngine.binaryName} готов · данные в ${DesktopPlatform.storageDisplayPath}"
                             } else {
                                 "${settings.coreEngine.binaryName} не найден"
                             },
@@ -1521,7 +1522,7 @@ private fun MobileSettingsView(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Lumix $LUMIX_DESKTOP_VERSION", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
-                                text = "Ядро: $activeEngineLabel · Windows x64",
+                                text = "Ядро: $activeEngineLabel · ${DesktopPlatform.osArchBadge}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

@@ -7,6 +7,7 @@ import app.querr.lumix.desktop.model.DesktopServerProfile
 import app.querr.lumix.desktop.model.DesktopSettings
 import app.querr.lumix.desktop.model.DesktopStorageState
 import app.querr.lumix.desktop.model.DesktopSubscription
+import app.querr.lumix.desktop.platform.DesktopPlatform
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -31,10 +32,11 @@ import javax.imageio.ImageIO
 import org.jetbrains.skia.Image as SkiaImage
 
 class DesktopRepository(
-    val appDataDir: File,
+    val configDir: File,
+    val appDataDir: File = configDir,
 ) {
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
-    private val storageFile = File(appDataDir, "state.json")
+    private val storageFile = File(configDir, "state.json")
 
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -58,33 +60,16 @@ class DesktopRepository(
     private fun ensureDeviceHwid(): String {
         val existing = _state.value.settings.deviceHwid?.takeIf { it.isNotBlank() }
         if (existing != null) return existing
-        val rawSeed = readWindowsMachineGuid() ?: "${System.getProperty("user.name")}-${UUID.randomUUID()}"
+        val rawSeed = DesktopPlatform.readMachineIdSeed() ?: "${System.getProperty("user.name")}-${UUID.randomUUID()}"
         val digest = MessageDigest.getInstance("SHA-256").digest(rawSeed.toByteArray(StandardCharsets.UTF_8))
         val hwid = digest.take(8).joinToString("") { "%02X".format(it) }
         updateSettings { it.copy(deviceHwid = hwid) }
         return hwid
     }
 
-    private fun readWindowsMachineGuid(): String? = runCatching {
-        val proc = ProcessBuilder(
-            "reg", "query",
-            "HKLM\\SOFTWARE\\Microsoft\\Cryptography",
-            "/v", "MachineGuid",
-        ).redirectErrorStream(true).start()
-        val out = proc.inputStream.bufferedReader().readText()
-        proc.waitFor()
-        Regex("MachineGuid\\s+REG_SZ\\s+([\\w-]+)").find(out)?.groupValues?.get(1)
-    }.getOrNull()
+    fun listRunningProcesses(): List<String> = DesktopPlatform.listRunningProcessNames()
 
-    fun listRunningWindowsProcesses(): List<String> = runCatching {
-        ProcessHandle.allProcesses()
-            .toList()
-            .mapNotNull { ph -> ph.info().command().orElse(null)?.let { File(it).name } }
-            .filter { it.endsWith(".exe", ignoreCase = true) }
-            .map { it.lowercase() }
-            .distinct()
-            .sorted()
-    }.getOrDefault(emptyList())
+    fun listRunningWindowsProcesses(): List<String> = listRunningProcesses()
 
     private fun loadState(): DesktopStorageState {
         if (!storageFile.exists()) return DesktopStorageState()
@@ -99,7 +84,7 @@ class DesktopRepository(
     private fun saveState(newState: DesktopStorageState) {
         _state.value = newState
         runCatching {
-            appDataDir.mkdirs()
+            configDir.mkdirs()
             storageFile.writeText(
                 json.encodeToString(DesktopStorageState.serializer(), newState),
                 StandardCharsets.UTF_8,
@@ -453,10 +438,11 @@ class DesktopRepository(
     ): Pair<DesktopSubscription, List<DesktopServerProfile>> {
         val settings = _state.value.settings
         val hwid = getOrCreateDeviceHwid()
-        val osVersion = System.getProperty("os.version") ?: "10.0"
-        val hostModel = System.getenv("COMPUTERNAME") ?: "Windows-PC"
+        val osName = DesktopPlatform.osDisplayName
+        val osVersion = System.getProperty("os.version") ?: "1.0"
+        val hostModel = DesktopPlatform.getHostDisplayName()
         val primaryUa = if (settings.sendDeviceInfo) {
-            "Lumix/1.0.0 (Windows $osVersion; $hostModel) v2rayNG/1.9.16"
+            "Lumix/$LUMIX_DESKTOP_VERSION ($osName $osVersion; $hostModel) v2rayNG/1.9.16"
         } else {
             "v2rayNG/1.9.16"
         }
@@ -480,11 +466,11 @@ class DesktopRepository(
                     .header("Accept", "*/*")
                 if (settings.sendDeviceInfo) {
                     reqBuilder.header("x-hwid", hwid)
-                    reqBuilder.header("x-device-os", "Windows")
+                    reqBuilder.header("x-device-os", osName)
                     reqBuilder.header("x-ver-os", osVersion)
                     reqBuilder.header("x-device-model", hostModel)
                     reqBuilder.header("x-device-name", hostModel)
-                    reqBuilder.header("x-app-version", "1.0.0")
+                    reqBuilder.header("x-app-version", LUMIX_DESKTOP_VERSION)
                 }
                 client.newCall(reqBuilder.build()).execute().use { resp ->
                     if (!resp.isSuccessful) error("Ошибка загрузки подписки: HTTP ${resp.code}")

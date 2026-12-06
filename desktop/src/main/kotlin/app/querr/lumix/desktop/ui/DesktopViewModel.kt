@@ -17,6 +17,7 @@ import app.querr.lumix.desktop.model.DesktopSystemThemes
 import app.querr.lumix.desktop.model.DesktopTrafficStats
 import app.querr.lumix.desktop.model.DesktopTunnelMode
 import app.querr.lumix.desktop.model.DesktopVpnState
+import app.querr.lumix.desktop.platform.DesktopPlatform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -156,19 +157,19 @@ class DesktopViewModel(
                 }
             }
         }
-        // Lightweight live Windows network speed sampler while VPN is connected
+        // Lightweight live OS network speed sampler while VPN is connected
         scope.launch(Dispatchers.IO) {
             var lastRx = -1L
             var lastTx = -1L
             while (true) {
                 delay(1500)
                 if (_vpnState.value is DesktopVpnState.Connected) {
-                    val sample = readWindowsNetBytes()
+                    val sample = DesktopPlatform.readSystemNetBytes()
                     if (sample != null) {
                         val (rx, tx) = sample
                         if (lastRx >= 0 && lastTx >= 0) {
                             val dRx = ((rx - lastRx).coerceAtLeast(0L) * 1000L) / 1500L
-                            val dTx = ((tx - lastTx).coerceAtLeast(0L) * 1500L).let { ((tx - lastTx).coerceAtLeast(0L) * 1000L) / 1500L }
+                            val dTx = ((tx - lastTx).coerceAtLeast(0L) * 1000L) / 1500L
                             val cur = _trafficStats.value
                             _trafficStats.value = DesktopTrafficStats(
                                 downloadSpeedBps = dRx,
@@ -190,16 +191,6 @@ class DesktopViewModel(
             }
         }
     }
-
-    private fun readWindowsNetBytes(): Pair<Long, Long>? = runCatching {
-        val proc = ProcessBuilder("netstat", "-e").redirectErrorStream(true).start()
-        val text = proc.inputStream.bufferedReader().readText()
-        proc.waitFor()
-        val nums = text.lineSequence()
-            .firstOrNull { it.contains("Bytes", ignoreCase = true) || it.contains("Байт", ignoreCase = true) }
-            ?.let { line -> Regex("\\d+").findAll(line).map { it.value.toLong() }.toList() }
-        if (nums != null && nums.size >= 2) nums[0] to nums[1] else null
-    }.getOrNull()
 
     fun toggleConnection() {
         val current = _vpnState.value
@@ -459,7 +450,7 @@ class DesktopViewModel(
         }
     }
     fun toggleSplitTunnelApp(processName: String) {
-        val clean = processName.trim().lowercase()
+        val clean = DesktopPlatform.normalizeSplitProcessName(processName)
         if (clean.isEmpty()) return
         repository.updateSettings { s ->
             val next = if (clean in s.splitTunnelApps) s.splitTunnelApps - clean else s.splitTunnelApps + clean
@@ -469,7 +460,7 @@ class DesktopViewModel(
             connect()
         }
     }
-    fun getRunningProcesses(): List<String> = repository.listRunningWindowsProcesses()
+    fun getRunningProcesses(): List<String> = repository.listRunningProcesses()
     fun notifyCopied(label: String) { _messages.tryEmit("$label скопирован") }
 
     // Theme & Wallpaper actions

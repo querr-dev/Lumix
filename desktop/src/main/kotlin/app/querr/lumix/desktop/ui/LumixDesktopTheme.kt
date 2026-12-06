@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import app.querr.lumix.desktop.model.DesktopLumixTheme
 import app.querr.lumix.desktop.model.DesktopSystemThemes
+import app.querr.lumix.desktop.platform.DesktopPlatform
 import org.jetbrains.skia.Image as SkiaImage
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -118,33 +119,9 @@ object LumixDesktopStyle {
 }
 
 object WindowsSystemThemeReader {
-    fun isWindowsDarkMode(): Boolean = runCatching {
-        val proc = ProcessBuilder(
-            "reg", "query",
-            "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-            "/v", "AppsUseLightTheme",
-        ).redirectErrorStream(true).start()
-        val out = proc.inputStream.bufferedReader().readText()
-        proc.waitFor()
-        !out.contains("0x1")
-    }.getOrDefault(true)
+    fun isWindowsDarkMode(): Boolean = DesktopPlatform.isSystemDarkMode()
 
-    fun readWindowsAccentColor(): Long = runCatching {
-        val proc = ProcessBuilder(
-            "reg", "query",
-            "HKCU\\Software\\Microsoft\\Windows\\DWM",
-            "/v", "AccentColor",
-        ).redirectErrorStream(true).start()
-        val out = proc.inputStream.bufferedReader().readText()
-        proc.waitFor()
-        val hex = Regex("0x([0-9a-fA-F]{6,8})").find(out)?.groupValues?.get(1) ?: return@runCatching DesktopLumixTheme.DEFAULT_SEED_COLOR
-        val abgr = hex.toLong(16)
-        // Windows DWM AccentColor is ABGR -> convert to ARGB
-        val r = (abgr and 0xFF)
-        val g = ((abgr shr 8) and 0xFF)
-        val b = ((abgr shr 16) and 0xFF)
-        (0xFFL shl 24) or (r shl 16) or (g shl 8) or b
-    }.getOrDefault(DesktopLumixTheme.DEFAULT_SEED_COLOR)
+    fun readWindowsAccentColor(): Long = DesktopPlatform.readSystemAccentColor(DesktopLumixTheme.DEFAULT_SEED_COLOR)
 }
 
 object DesktopColorSchemeGenerator {

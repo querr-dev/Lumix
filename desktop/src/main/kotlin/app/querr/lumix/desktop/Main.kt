@@ -57,6 +57,7 @@ import androidx.compose.ui.window.rememberWindowState
 import app.querr.lumix.desktop.core.DesktopRepository
 import app.querr.lumix.desktop.core.DesktopSingBoxEngine
 import app.querr.lumix.desktop.model.DesktopVpnState
+import app.querr.lumix.desktop.platform.DesktopPlatform
 import app.querr.lumix.desktop.ui.DesktopViewModel
 import app.querr.lumix.desktop.ui.LumixDesktopApp
 import app.querr.lumix.desktop.ui.LumixDesktopTheme
@@ -80,8 +81,7 @@ private var singleInstanceLock: FileLock? = null
 
 private fun acquireSingleInstanceOrExit(): Boolean {
     return runCatching {
-        val localAppData = System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home")
-        val dir = File(localAppData, "Querr\\Lumix").apply { mkdirs() }
+        val dir = DesktopPlatform.dataDir.apply { mkdirs() }
         val lockFile = File(dir, "lumix-instance.lock")
         val channel = RandomAccessFile(lockFile, "rw").channel
         val lock = channel.tryLock()
@@ -94,12 +94,10 @@ private fun acquireSingleInstanceOrExit(): Boolean {
     }.getOrDefault(true)
 }
 
-private fun isRunningAsAdministrator(): Boolean = runCatching {
-    ProcessBuilder("cmd", "/c", "net session >nul 2>&1").start().waitFor() == 0
-}.getOrDefault(false)
-
 private fun relaunchAsAdministratorIfNeeded() {
-    if (isRunningAsAdministrator()) return
+    // Only Windows uses full-process UAC elevation; on Linux GUI must stay in the user's Wayland/X11 session.
+    if (!DesktopPlatform.isWindows) return
+    if (DesktopPlatform.isElevated()) return
     val currentExe = runCatching { ProcessHandle.current().info().command().orElse(null) }.getOrNull() ?: return
     if (!currentExe.endsWith("Lumix.exe", ignoreCase = true)) return
     val escaped = currentExe.replace("'", "''")
@@ -115,15 +113,20 @@ private fun relaunchAsAdministratorIfNeeded() {
 }
 
 fun main() {
+    if (DesktopPlatform.isLinux) {
+        // Crisp subpixel/AA font rendering on KDE Plasma (Wayland/XWayland)
+        System.setProperty("awt.useSystemAAFontSettings", "on")
+        System.setProperty("swing.aatext", "true")
+    }
     relaunchAsAdministratorIfNeeded()
     if (!acquireSingleInstanceOrExit()) {
         exitProcess(0)
     }
     application {
-        val localAppData = System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home")
-        val appDataDir = File(localAppData, "Querr\\Lumix")
-        val repository = remember { DesktopRepository(appDataDir) }
-        val engine = remember { DesktopSingBoxEngine(appDataDir) }
+        val configDir = remember { DesktopPlatform.configDir.apply { mkdirs() } }
+        val dataDir = remember { DesktopPlatform.dataDir.apply { mkdirs() } }
+        val repository = remember { DesktopRepository(configDir = configDir, appDataDir = dataDir) }
+        val engine = remember { DesktopSingBoxEngine(configDir = configDir, appDataDir = dataDir) }
         val viewModel = remember { DesktopViewModel(repository, engine) }
         val singBoxPath = remember { engine.resolveSingBoxExecutable()?.absolutePath }
         val xrayPath = remember { engine.resolveXrayExecutable()?.absolutePath }
@@ -156,7 +159,8 @@ fun main() {
                                         if (SwingUtilities.isRightMouseButton(e)) {
                                             val screenBounds = GraphicsEnvironment.getLocalGraphicsEnvironment()
                                                 .maximumWindowBounds
-                                            val scale = Toolkit.getDefaultToolkit().screenResolution / 96f
+                                            val dpi = Toolkit.getDefaultToolkit().screenResolution
+                                            val scale = if (dpi > 0) (dpi / 96f).coerceIn(1f, 3f) else 1f
                                             val menuW = 248
                                             val menuH = 216
                                             val rawX = (e.xOnScreen / scale).toInt() - (menuW / 2)

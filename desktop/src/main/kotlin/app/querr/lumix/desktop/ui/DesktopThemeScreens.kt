@@ -79,9 +79,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.querr.lumix.desktop.model.DesktopLumixTheme
 import app.querr.lumix.desktop.model.DesktopSystemThemes
+import app.querr.lumix.desktop.platform.DesktopPlatform
 import org.jetbrains.skia.Image as SkiaImage
-import java.awt.FileDialog
-import java.awt.Frame
 import java.io.File
 import java.util.UUID
 import kotlin.math.abs
@@ -106,18 +105,12 @@ fun pickWindowsFile(
     saveMode: Boolean = false,
     defaultFile: String? = null,
     imageFilter: Boolean = false,
-): File? {
-    val dialog = FileDialog(null as Frame?, title, if (saveMode) FileDialog.SAVE else FileDialog.LOAD)
-    if (defaultFile != null) {
-        dialog.file = defaultFile
-    } else if (imageFilter && !saveMode) {
-        dialog.file = "*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif"
-    }
-    dialog.isVisible = true
-    val dir = dialog.directory
-    val file = dialog.file
-    return if (dir != null && file != null) File(dir, file) else null
-}
+): File? = DesktopPlatform.pickFile(
+    title = title,
+    saveMode = saveMode,
+    defaultFile = defaultFile,
+    imageFilter = imageFilter,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -185,7 +178,7 @@ fun DesktopThemesScreen(
                             )
                             Text(
                                 text = if (uiState.settings.useMonet) {
-                                    "Палитра Material You адаптируется под системный акцент Windows"
+                                    "Палитра Material You адаптируется под системный акцент ${DesktopPlatform.osDisplayName}"
                                 } else {
                                     "Фирменная палитра Material You без системного акцента"
                                 },
