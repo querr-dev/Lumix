@@ -71,7 +71,7 @@
   - *TUN Interface (`Wintun`)* — system-wide Layer 3 virtual adapter handling all TCP/UDP/QUIC traffic with routing-loop protection and `.exe` split tunneling.
 - Modern Material 3 system tray popup and global shortcuts: `Ctrl+K` (connect/disconnect), `Ctrl+P` (ping servers), `Ctrl+R` (refresh subscriptions).
 
-### Linux (Arch Linux / CachyOS · KDE Plasma)
+### Linux (Arch Linux / CachyOS · KDE Plasma) (BETA)
 - Native Compose Multiplatform / Skia build with the exact 1:1 UI, **Wayland / XWayland** support, **KDE Plasma Monet** accent color sync (`kdeglobals`), native `kdialog` file pickers, KDE system proxy (`kioslaverc`), and **TUN mode** via `/dev/net/tun` (`cap_net_admin` / `pkexec`).
 - Standard XDG directories: `~/.config/lumix` and `~/.local/share/lumix`.
 - 👉 **[Linux Installation & Build Guide (README_LINUX.md)](README_LINUX.md)**
