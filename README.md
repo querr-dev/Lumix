@@ -71,7 +71,7 @@
   - *TUN-интерфейс (`Wintun`)* — системный виртуальный адаптер с поддержкой всего TCP/UDP/QUIC-трафика, защитой от петли маршрутизации и раздельным туннелированием по `.exe`.
 - Современное всплывающее меню в системном трее и горячие клавиши: `Ctrl+K` (подключить/отключить), `Ctrl+P` (пинг серверов), `Ctrl+R` (обновить подписки).
 
-### Linux (Arch Linux / CachyOS · KDE Plasma)
+### Linux (Arch Linux / CachyOS · KDE Plasma) (БЕТА)
 - Нативная сборка на Compose Multiplatform / Skia с интерфейсом 1 в 1, поддержкой **Wayland / XWayland**, системного акцента **Monet** из KDE (`kdeglobals`), нативных диалогов `kdialog`, системного прокси KDE (`kioslaverc`) и **TUN-режима** через `/dev/net/tun` (`cap_net_admin` / `pkexec`).
 - Хранение конфигов и данных по стандарту XDG: `~/.config/lumix` и `~/.local/share/lumix`.
 - 👉 **[Подробная инструкция по установке и сборке под Linux (README_LINUX.md)](README_LINUX.md)**
