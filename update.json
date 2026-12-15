@@ -6,27 +6,27 @@
   "changelog": "## Lumix v1.0.2\n\n### Что нового\n- **Нативная поддержка macOS (12.0+):** оформленный образ `Lumix-macOS-x64.dmg` со встроенными ядрами `sing-box` и `Xray`, системным прокси (`networksetup`), режимом **TUN (`utun`) с одноразовой установкой помощника без повторного запроса пароля**, адаптацией системной темы/акцента, горячими клавишами `⌘K / ⌘P / ⌘R` и интеграцией с **Apple Shortcuts (Команды)**.\n- **Linux (Beta):** нативный пакет `Lumix-Linux-x64.tar.gz` для Arch / CachyOS · KDE Plasma.\n- **Единые URL-схемы `lumix://` (Android, Windows, macOS):** `lumix://import?url=...&name=...` (с обязательным подтверждением), `lumix://connect`, `lumix://connect?profile=...`, `lumix://disconnect`, `lumix://toggle`, `lumix://mode?type=tun|proxy`.\n- **Перенос подписок и профилей по QR-коду:** кнопка «Поделиться QR» на всех платформах; сканирование камерой и из галереи на Android, из буфера обмена / файла / экрана на Windows и macOS.\n- **Android:** опциональные «Автозапуск при загрузке» (`BootCompletedReceiver`, выкл. по умолчанию) и быстрый переход к «Постоянный VPN (Always-on)».\n- **Windows:** тумблер «Раздача VPN по локальной сети (Allow LAN)» (выкл. по умолчанию) с автоматическим правилом Брандмауэра Windows, локальным IP:портом и QR-кодом.\n- **Android TV:** кнопка «Проверить под стриминг» на главном экране — быстрый 3-секундный тест скорости под 4K HDR и проверка доступности YouTube.\n\n### Файлы релиза\n- **Android (смартфоны и планшеты):** `Lumix-1.0.2-release.apk`\n- **Android TV:** `LumixTV-1.0.2-release.apk`\n- **Windows 10/11 x64:** `Lumix-Windows-Setup.exe`\n- **macOS 12.0+:** `Lumix-macOS-x64.dmg`\n- **Linux (Beta):** `Lumix-Linux-x64.tar.gz`",
   "android": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.2/Lumix-1.0.2-release.apk",
-    "sha256": "95829e244ddb76d5afdea53dd3edfb0f3e898024503b764de1609b23335c9c8a",
-    "sizeBytes": 91773491
+    "sha256": "a96d62afbbd4ff2582d8361893616f6e7837a291d96a2ae3c745c2bb7a9cc29d",
+    "sizeBytes": 91774721
   },
   "androidTv": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.2/LumixTV-1.0.2-release.apk",
-    "sha256": "a9a55bd39f3ebf232e29ac5a330e93fcce4cfd442b39e8ac4ac6b00a34f749cc",
-    "sizeBytes": 46251108
+    "sha256": "b22195555564d055e6d11bc11e2e93fc18631724909c5c511d39f517967feec9",
+    "sizeBytes": 46250410
   },
   "windows": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.2/Lumix-Windows-Setup.exe",
-    "sha256": "82e8fe8ce28c51cf7682ba6b1e9adb3c6f3630c1051109facf0931437335186b",
-    "sizeBytes": 136958203
+    "sha256": "385704e9c9effab1e0ccf216b524bffc1ad145692fbdad32642599274f9677fb",
+    "sizeBytes": 136971363
   },
   "macos": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.2/Lumix-macOS-x64.dmg",
-    "sha256": "d966caf7f53b222578527a3f37a79942017275f713bbac59e96dde6e135afabe",
-    "sizeBytes": 159693938
+    "sha256": "0f128f4cc4626913990119bdae4aa99446f42e89b223298da3c25acf514795e1",
+    "sizeBytes": 159727204
   },
   "linux": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.2/Lumix-Linux-x64.tar.gz",
-    "sha256": "47983f05de97b24077e650c9b2844df6f45ac3e568e1c51d917a57e950dce6ff",
-    "sizeBytes": 152450891
+    "sha256": "79e70e0406fc319c04e1d67a892fbf50671709fd08fbd19c39b262f4d868d862",
+    "sizeBytes": 152468306
   }
 }
