@@ -1,4 +1,4 @@
-# Lumix для Linux (Arch Linux / CachyOS · KDE Plasma)
+# Lumix для Linux (Arch Linux / CachyOS · KDE Plasma) БЕТА
 
 Нативная сборка **Lumix Desktop** для Linux с полностью сохранённым интерфейсом **Material 3 Expressive** (Compose Multiplatform / Skia), поддержкой **KDE Plasma (Wayland и X11/XWayland)**, системного акцента **Monet** из `kdeglobals`, нативных диалогов **kdialog**, системного прокси KDE (`kioslaverc`) и **TUN-режима** через `/dev/net/tun`.
 
