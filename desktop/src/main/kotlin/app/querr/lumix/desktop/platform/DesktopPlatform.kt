@@ -15,20 +15,27 @@ import javax.swing.filechooser.FileNameExtensionFilter
 enum class DesktopOs {
     WINDOWS,
     LINUX,
+    MACOS,
 }
 
 /**
- * Isolated OS abstraction layer for Lumix Desktop (`Windows` and `Linux`).
+ * Isolated OS abstraction layer for Lumix Desktop (`Windows`, `Linux`, and `macOS`).
  * Keeps all registry/WinAPI/PowerShell calls isolated on Windows while providing
- * native Arch/CachyOS + KDE Plasma (Wayland/X11) implementations on Linux.
+ * native Linux (Arch/CachyOS + KDE Plasma) and macOS (networksetup/osascript/Cocoa) implementations.
  */
 object DesktopPlatform {
 
     val os: DesktopOs = detectOs(System.getProperty("os.name").orEmpty())
     val isWindows: Boolean get() = os == DesktopOs.WINDOWS
     val isLinux: Boolean get() = os == DesktopOs.LINUX
+    val isMacOs: Boolean get() = os == DesktopOs.MACOS
 
-    val osDisplayName: String get() = if (isLinux) "Linux" else "Windows"
+    val osDisplayName: String
+        get() = when (os) {
+            DesktopOs.WINDOWS -> "Windows"
+            DesktopOs.LINUX -> "Linux"
+            DesktopOs.MACOS -> "macOS"
+        }
 
     val osArchBadge: String
         get() {
@@ -41,12 +48,18 @@ object DesktopPlatform {
             return "$osDisplayName $normArch"
         }
 
-    val platformResourceFolder: String get() = if (isLinux) "linux" else "windows"
+    val platformResourceFolder: String
+        get() = when (os) {
+            DesktopOs.WINDOWS -> "windows"
+            DesktopOs.LINUX -> "linux"
+            DesktopOs.MACOS -> "macos"
+        }
 
     /**
      * Configuration directory (`state.json`, generated `sing-box-config.json` / `xray-config.json`):
      * - Windows: `%LOCALAPPDATA%\Querr\Lumix`
      * - Linux: `$XDG_CONFIG_HOME/lumix` (default `~/.config/lumix`)
+     * - macOS: `~/Library/Application Support/Lumix`
      */
     val configDir: File
         get() = resolveConfigDir(os = os, env = System.getenv(), userHome = System.getProperty("user.home"))
@@ -55,16 +68,34 @@ object DesktopPlatform {
      * Application data directory (`wallpapers/`, `core.log`, `updates/`, `bin/`, lock file):
      * - Windows: `%LOCALAPPDATA%\Querr\Lumix`
      * - Linux: `$XDG_DATA_HOME/lumix` (default `~/.local/share/lumix`)
+     * - macOS: `~/Library/Application Support/Lumix`
      */
     val dataDir: File
         get() = resolveDataDir(os = os, env = System.getenv(), userHome = System.getProperty("user.home"))
 
     val storageDisplayPath: String
-        get() = if (isLinux) "~/.config/lumix" else "%LOCALAPPDATA%\\Querr\\Lumix"
+        get() = when (os) {
+            DesktopOs.WINDOWS -> "%LOCALAPPDATA%\\Querr\\Lumix"
+            DesktopOs.LINUX -> "~/.config/lumix"
+            DesktopOs.MACOS -> "~/Library/Application Support/Lumix"
+        }
 
     val popularSplitTunnelApps: List<String>
-        get() = if (isLinux) {
-            listOf(
+        get() = when (os) {
+            DesktopOs.MACOS -> listOf(
+                "Safari",
+                "Google Chrome",
+                "Firefox",
+                "Arc",
+                "Brave Browser",
+                "Telegram",
+                "Discord",
+                "Steam",
+                "Spotify",
+                "Code",
+                "qBittorrent",
+            )
+            DesktopOs.LINUX -> listOf(
                 "firefox",
                 "chromium",
                 "google-chrome",
@@ -79,8 +110,7 @@ object DesktopPlatform {
                 "code",
                 "qbittorrent",
             )
-        } else {
-            listOf(
+            DesktopOs.WINDOWS -> listOf(
                 "chrome.exe",
                 "msedge.exe",
                 "firefox.exe",
@@ -98,10 +128,10 @@ object DesktopPlatform {
 
     internal fun detectOs(osName: String): DesktopOs {
         val lower = osName.lowercase()
-        return if (lower.contains("linux") || lower.contains("nix") || lower.contains("nux")) {
-            DesktopOs.LINUX
-        } else {
-            DesktopOs.WINDOWS
+        return when {
+            lower.contains("mac") || lower.contains("darwin") -> DesktopOs.MACOS
+            lower.contains("linux") || lower.contains("nix") || lower.contains("nux") -> DesktopOs.LINUX
+            else -> DesktopOs.WINDOWS
         }
     }
 
@@ -115,6 +145,9 @@ object DesktopPlatform {
                 val xdgConfig = env["XDG_CONFIG_HOME"]?.takeIf { it.isNotBlank() }
                 if (xdgConfig != null) File(xdgConfig, "lumix") else File(userHome, ".config/lumix")
             }
+            DesktopOs.MACOS -> {
+                File(userHome, "Library/Application Support/Lumix")
+            }
         }
     }
 
@@ -125,6 +158,7 @@ object DesktopPlatform {
                 val xdgData = env["XDG_DATA_HOME"]?.takeIf { it.isNotBlank() }
                 if (xdgData != null) File(xdgData, "lumix") else File(userHome, ".local/share/lumix")
             }
+            DesktopOs.MACOS -> resolveConfigDir(os, env, userHome)
         }
     }
 
@@ -136,17 +170,23 @@ object DesktopPlatform {
     fun normalizeSplitProcessName(raw: String, targetOs: DesktopOs = os): String {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return ""
-        return if (targetOs == DesktopOs.WINDOWS) {
-            val lower = trimmed.lowercase()
-            if (!lower.endsWith(".exe")) "$lower.exe" else lower
-        } else {
-            // Linux process names are case-sensitive in /proc, usually lowercase binary names without .exe
-            trimmed.substringAfterLast('/')
+        return when (targetOs) {
+            DesktopOs.WINDOWS -> {
+                val lower = trimmed.lowercase()
+                if (!lower.endsWith(".exe")) "$lower.exe" else lower
+            }
+            DesktopOs.MACOS -> {
+                trimmed.substringAfterLast('/').removeSuffix(".app")
+            }
+            DesktopOs.LINUX -> {
+                // Linux process names are case-sensitive in /proc, usually lowercase binary names without .exe
+                trimmed.substringAfterLast('/')
+            }
         }
     }
 
     fun ensureExecutable(file: File) {
-        if (!isLinux || !file.exists()) return
+        if (isWindows || !file.exists()) return
         runCatching { file.setExecutable(true, false) }
         runCatching {
             val perms = setOf(
@@ -167,8 +207,12 @@ object DesktopPlatform {
             ?.split(File.pathSeparatorChar)
             ?.filter { it.isNotBlank() }
             .orEmpty()
-        val extraLinuxDirs = if (isLinux) listOf("/usr/bin", "/usr/local/bin", "/bin") else emptyList()
-        for (dir in (pathDirs + extraLinuxDirs).distinct()) {
+        val extraUnixDirs = when (os) {
+            DesktopOs.LINUX -> listOf("/usr/bin", "/usr/local/bin", "/bin")
+            DesktopOs.MACOS -> listOf("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
+            DesktopOs.WINDOWS -> emptyList()
+        }
+        for (dir in (pathDirs + extraUnixDirs).distinct()) {
             val candidate = File(dir, binaryName)
             if (candidate.exists() && candidate.isFile && (isWindows || candidate.canExecute())) {
                 return candidate
@@ -179,7 +223,7 @@ object DesktopPlatform {
 
     fun commandExists(commandName: String): Boolean = findInSystemPath(commandName) != null
 
-    fun isElevated(): Boolean = if (isLinux) {
+    fun isElevated(): Boolean = if (isLinux || isMacOs) {
         runCatching {
             val proc = ProcessBuilder("id", "-u").redirectErrorStream(true).start()
             val out = proc.inputStream.bufferedReader().readText().trim()
@@ -190,6 +234,128 @@ object DesktopPlatform {
         runCatching {
             ProcessBuilder("cmd", "/c", "net session >nul 2>&1").start().waitFor() == 0
         }.getOrDefault(false)
+    }
+
+    const val MACOS_TUN_HELPER_PATH = "/usr/local/libexec/lumix-tun-helper"
+    private const val MACOS_SUDOERS_PATH = "/etc/sudoers.d/lumix-tun"
+
+    /**
+     * Checks whether the passwordless root helper (`/usr/local/libexec/lumix-tun-helper`)
+     * is installed and authorized via `/etc/sudoers.d/lumix-tun`.
+     */
+    fun hasMacOsTunHelper(): Boolean {
+        if (!isMacOs) return false
+        val helper = File(MACOS_TUN_HELPER_PATH)
+        if (!helper.exists() || !helper.canExecute()) return false
+        return runCatching {
+            val proc = ProcessBuilder("/usr/bin/sudo", "-n", MACOS_TUN_HELPER_PATH, "status")
+                .redirectErrorStream(true)
+                .start()
+            val out = proc.inputStream.bufferedReader(StandardCharsets.UTF_8).readText().trim()
+            proc.waitFor(3, TimeUnit.SECONDS) && proc.exitValue() == 0 && out == "ok"
+        }.getOrDefault(false)
+    }
+
+    /**
+     * One-time privileged installation of `/usr/local/libexec/lumix-tun-helper` and `/etc/sudoers.d/lumix-tun`
+     * so future TUN connect/disconnect operations require zero password prompts.
+     */
+    fun installMacOsTunHelper(tempDir: File): Result<Unit> = runCatching {
+        if (!isMacOs) return@runCatching
+        if (hasMacOsTunHelper()) return@runCatching
+        val userName = System.getProperty("user.name")?.trim().orEmpty()
+        require(userName.matches(Regex("^[a-zA-Z0-9._-]+$"))) {
+            "Некорректное имя пользователя macOS для настройки sudoers"
+        }
+
+        tempDir.mkdirs()
+        val tmpHelper = File(tempDir, "lumix-tun-helper.sh")
+        val tmpSudoers = File(tempDir, "lumix-tun.sudoers")
+
+        val helperScript = """
+            #!/bin/sh
+            set -eu
+            cmd="${'$'}{1:-}"
+            case "${'$'}cmd" in
+              status)
+                echo "ok"
+                exit 0
+                ;;
+              start)
+                bin="${'$'}2"
+                asset_dir="${'$'}3"
+                app_data="${'$'}4"
+                cfg="${'$'}5"
+                pid_file="${'$'}6"
+                log_file="${'$'}7"
+                case "${'$'}(basename "${'$'}bin")" in
+                  sing-box) ;;
+                  *) echo "Refusing non-sing-box binary" >&2; exit 1 ;;
+                esac
+                cd "${'$'}asset_dir"
+                trap '' HUP
+                "${'$'}bin" --disable-color run -D "${'$'}app_data" -c "${'$'}cfg" >> "${'$'}log_file" 2>&1 </dev/null &
+                child_pid=${'$'}!
+                echo "${'$'}child_pid" > "${'$'}pid_file"
+                chmod 666 "${'$'}pid_file" "${'$'}log_file" 2>/dev/null || true
+                ;;
+              stop)
+                pid="${'$'}2"
+                case "${'$'}pid" in
+                  ''|*[!0-9]*) exit 1 ;;
+                esac
+                comm="${'$'}(ps -p "${'$'}pid" -o comm= 2>/dev/null || true)"
+                case "${'$'}(basename "${'$'}comm")" in
+                  sing-box)
+                    kill -TERM "${'$'}pid" 2>/dev/null || true
+                    i=0
+                    while [ "${'$'}i" -lt 15 ] && kill -0 "${'$'}pid" 2>/dev/null; do
+                      sleep 0.1
+                      i=${'$'}((i + 1))
+                    done
+                    if kill -0 "${'$'}pid" 2>/dev/null; then
+                      kill -KILL "${'$'}pid" 2>/dev/null || true
+                    fi
+                    ;;
+                esac
+                ;;
+              *)
+                exit 1
+                ;;
+            esac
+        """.trimIndent() + "\n"
+
+        val sudoersContent = "$userName ALL=(root) NOPASSWD: $MACOS_TUN_HELPER_PATH\n"
+        tmpHelper.writeText(helperScript, StandardCharsets.UTF_8)
+        tmpSudoers.writeText(sudoersContent, StandardCharsets.UTF_8)
+
+        fun sq(v: String) = "'${v.replace("'", "'\"'\"'")}'"
+        val shellCmd = buildString {
+            append("mkdir -p /usr/local/libexec /etc/sudoers.d && ")
+            append("cp -f ").append(sq(tmpHelper.absolutePath)).append(" ").append(sq(MACOS_TUN_HELPER_PATH)).append(" && ")
+            append("chown root:wheel ").append(sq(MACOS_TUN_HELPER_PATH)).append(" && ")
+            append("chmod 755 ").append(sq(MACOS_TUN_HELPER_PATH)).append(" && ")
+            append("cp -f ").append(sq(tmpSudoers.absolutePath)).append(" ").append(sq(MACOS_SUDOERS_PATH)).append(" && ")
+            append("chown root:wheel ").append(sq(MACOS_SUDOERS_PATH)).append(" && ")
+            append("chmod 440 ").append(sq(MACOS_SUDOERS_PATH)).append(" && ")
+            append("(/usr/sbin/visudo -cf ").append(sq(MACOS_SUDOERS_PATH))
+            append(" || (rm -f ").append(sq(MACOS_SUDOERS_PATH)).append("; exit 1))")
+        }
+        val escaped = shellCmd.replace("\\", "\\\\").replace("\"", "\\\"")
+        val appleScript = "do shell script \"$escaped\" with administrator privileges"
+        try {
+            val proc = ProcessBuilder("osascript", "-e", appleScript)
+                .redirectErrorStream(true)
+                .start()
+            val out = proc.inputStream.bufferedReader(StandardCharsets.UTF_8).readText()
+            if (proc.waitFor() != 0) {
+                error(out.trim().ifBlank { "Установка помощника TUN отменена" })
+            }
+        } finally {
+            runCatching { tmpHelper.delete() }
+            runCatching { tmpSudoers.delete() }
+        }
+        check(hasMacOsTunHelper()) { "Помощник TUN установлен, но sudo -n не подтвердил доступ" }
     }
 
     /**
@@ -215,6 +381,17 @@ object DesktopPlatform {
             if (File("/proc/$pid").exists()) return true
             return ProcessHandle.of(pid).map { it.isAlive }.orElse(false)
         }
+        if (isMacOs) {
+            if (ProcessHandle.of(pid).map { it.isAlive }.orElse(false)) return true
+            return runCatching {
+                val proc = ProcessBuilder("ps", "-p", pid.toString(), "-o", "pid=")
+                    .redirectErrorStream(true)
+                    .start()
+                val out = proc.inputStream.bufferedReader().readText().trim()
+                proc.waitFor(2, TimeUnit.SECONDS)
+                out == pid.toString()
+            }.getOrDefault(false)
+        }
         return runCatching {
             val proc = ProcessBuilder("tasklist", "/NH", "/FI", "PID eq $pid").redirectErrorStream(true).start()
             val out = proc.inputStream.bufferedReader().readText()
@@ -225,7 +402,7 @@ object DesktopPlatform {
 
     fun terminatePid(pid: Long, elevatedFallback: Boolean = false) {
         if (pid <= 0L) return
-        if (isLinux) {
+        if (isLinux || isMacOs) {
             runCatching {
                 ProcessHandle.of(pid).ifPresent { ph ->
                     ph.descendants().forEach { child -> runCatching { child.destroy() } }
@@ -246,9 +423,28 @@ object DesktopPlatform {
                     }
                 }
             }
-            if (elevatedFallback && isPidRunning(pid) && commandExists("pkexec")) {
-                runCatching {
-                    ProcessBuilder("pkexec", "kill", "-TERM", pid.toString()).redirectErrorStream(true).start().waitFor(5, TimeUnit.SECONDS)
+            if (elevatedFallback && isPidRunning(pid)) {
+                if (isLinux && commandExists("pkexec")) {
+                    runCatching {
+                        ProcessBuilder("pkexec", "kill", "-TERM", pid.toString()).redirectErrorStream(true).start().waitFor(5, TimeUnit.SECONDS)
+                    }
+                } else if (isMacOs) {
+                    if (hasMacOsTunHelper()) {
+                        runCatching {
+                            ProcessBuilder("/usr/bin/sudo", "-n", MACOS_TUN_HELPER_PATH, "stop", pid.toString())
+                                .redirectErrorStream(true)
+                                .start()
+                                .waitFor(5, TimeUnit.SECONDS)
+                        }
+                    }
+                    if (isPidRunning(pid)) {
+                        runCatching {
+                            ProcessBuilder(
+                                "osascript", "-e",
+                                "do shell script \"kill -TERM $pid 2>/dev/null || true; sleep 0.3; kill -KILL $pid 2>/dev/null || true\" with administrator privileges",
+                            ).redirectErrorStream(true).start().waitFor(15, TimeUnit.SECONDS)
+                        }
+                    }
                 }
             }
         } else {
@@ -260,51 +456,84 @@ object DesktopPlatform {
     }
 
     fun listRunningProcessNames(): List<String> = runCatching {
-        if (isLinux) {
-            val procDir = File("/proc")
-            val names = mutableSetOf<String>()
-            if (procDir.isDirectory) {
-                procDir.listFiles()?.forEach { entry ->
-                    if (entry.isDirectory && entry.name.all { it.isDigit() }) {
-                        val commFile = File(entry, "comm")
-                        val cmdlineFile = File(entry, "cmdline")
-                        // Skip kernel threads (empty cmdline)
-                        val hasCmdline = runCatching { cmdlineFile.exists() && cmdlineFile.length() > 0L }.getOrDefault(false)
-                        if (hasCmdline) {
-                            runCatching { commFile.readText(StandardCharsets.UTF_8).trim() }
-                                .getOrNull()
-                                ?.takeIf { it.isNotBlank() && !it.startsWith("kworker") }
-                                ?.let { names.add(it) }
+        when (os) {
+            DesktopOs.MACOS -> {
+                val names = mutableSetOf<String>()
+                runCatching {
+                    val proc = ProcessBuilder("ps", "-axo", "comm=").redirectErrorStream(true).start()
+                    val text = proc.inputStream.bufferedReader(StandardCharsets.UTF_8).readText()
+                    proc.waitFor(3, TimeUnit.SECONDS)
+                    text.lineSequence().forEach { raw ->
+                        val line = raw.trim()
+                        if (line.isBlank()) return@forEach
+                        val name = File(line).name.trim()
+                        if (name.isNotBlank() && !name.startsWith("-") && !name.startsWith("(")) {
+                            names.add(name)
                         }
                     }
                 }
+                if (names.isEmpty()) {
+                    ProcessHandle.allProcesses().toList()
+                        .mapNotNull { ph -> ph.info().command().orElse(null)?.let { File(it).name } }
+                        .filter { it.isNotBlank() }
+                        .forEach { names.add(it) }
+                }
+                names.sortedWith(String.CASE_INSENSITIVE_ORDER)
             }
-            if (names.isEmpty()) {
-                ProcessHandle.allProcesses().toList()
+            DesktopOs.LINUX -> {
+                val procDir = File("/proc")
+                val names = mutableSetOf<String>()
+                if (procDir.isDirectory) {
+                    procDir.listFiles()?.forEach { entry ->
+                        if (entry.isDirectory && entry.name.all { it.isDigit() }) {
+                            val commFile = File(entry, "comm")
+                            val cmdlineFile = File(entry, "cmdline")
+                            // Skip kernel threads (empty cmdline)
+                            val hasCmdline = runCatching { cmdlineFile.exists() && cmdlineFile.length() > 0L }.getOrDefault(false)
+                            if (hasCmdline) {
+                                runCatching { commFile.readText(StandardCharsets.UTF_8).trim() }
+                                    .getOrNull()
+                                    ?.takeIf { it.isNotBlank() && !it.startsWith("kworker") }
+                                    ?.let { names.add(it) }
+                            }
+                        }
+                    }
+                }
+                if (names.isEmpty()) {
+                    ProcessHandle.allProcesses().toList()
+                        .mapNotNull { ph -> ph.info().command().orElse(null)?.let { File(it).name } }
+                        .filter { it.isNotBlank() }
+                        .forEach { names.add(it) }
+                }
+                names.sorted()
+            }
+            DesktopOs.WINDOWS -> {
+                ProcessHandle.allProcesses()
+                    .toList()
                     .mapNotNull { ph -> ph.info().command().orElse(null)?.let { File(it).name } }
-                    .filter { it.isNotBlank() }
-                    .forEach { names.add(it) }
+                    .filter { it.endsWith(".exe", ignoreCase = true) }
+                    .map { it.lowercase() }
+                    .distinct()
+                    .sorted()
             }
-            names.sorted()
-        } else {
-            ProcessHandle.allProcesses()
-                .toList()
-                .mapNotNull { ph -> ph.info().command().orElse(null)?.let { File(it).name } }
-                .filter { it.endsWith(".exe", ignoreCase = true) }
-                .map { it.lowercase() }
-                .distinct()
-                .sorted()
         }
     }.getOrDefault(emptyList())
 
-    fun readMachineIdSeed(): String? = if (isLinux) {
-        listOf("/etc/machine-id", "/var/lib/dbus/machine-id")
+    fun readMachineIdSeed(): String? = when (os) {
+        DesktopOs.MACOS -> runCatching {
+            val proc = ProcessBuilder("ioreg", "-rd1", "-c", "IOPlatformExpertDevice")
+                .redirectErrorStream(true)
+                .start()
+            val out = proc.inputStream.bufferedReader(StandardCharsets.UTF_8).readText()
+            proc.waitFor(3, TimeUnit.SECONDS)
+            Regex("\"IOPlatformUUID\"\\s*=\\s*\"([^\"]+)\"").find(out)?.groupValues?.get(1)
+        }.getOrNull()
+        DesktopOs.LINUX -> listOf("/etc/machine-id", "/var/lib/dbus/machine-id")
             .map(::File)
             .firstOrNull { it.exists() && it.isFile }
             ?.let { file -> runCatching { file.readText(StandardCharsets.UTF_8).trim() }.getOrNull() }
             ?.takeIf { it.isNotBlank() }
-    } else {
-        runCatching {
+        DesktopOs.WINDOWS -> runCatching {
             val proc = ProcessBuilder(
                 "reg", "query",
                 "HKLM\\SOFTWARE\\Microsoft\\Cryptography",
@@ -316,21 +545,56 @@ object DesktopPlatform {
         }.getOrNull()
     }
 
-    fun getHostDisplayName(): String = if (isLinux) {
-        System.getenv("HOSTNAME")?.takeIf { it.isNotBlank() }
-            ?: runCatching { File("/etc/hostname").readText(StandardCharsets.UTF_8).trim() }.getOrNull()?.takeIf { it.isNotBlank() }
+    fun getHostDisplayName(): String = when (os) {
+        DesktopOs.MACOS -> runCatching {
+            val proc = ProcessBuilder("scutil", "--get", "LocalHostName").redirectErrorStream(true).start()
+            val out = proc.inputStream.bufferedReader(StandardCharsets.UTF_8).readText().trim()
+            proc.waitFor(2, TimeUnit.SECONDS)
+            sanitizeHttpHeaderValue(out)
+        }.getOrNull()
+            ?: runCatching {
+                val proc = ProcessBuilder("scutil", "--get", "ComputerName").redirectErrorStream(true).start()
+                val out = proc.inputStream.bufferedReader(StandardCharsets.UTF_8).readText().trim()
+                proc.waitFor(2, TimeUnit.SECONDS)
+                sanitizeHttpHeaderValue(out)
+            }.getOrNull()
+            ?: System.getenv("HOSTNAME")?.let(::sanitizeHttpHeaderValue)
+            ?: "Mac"
+        DesktopOs.LINUX -> System.getenv("HOSTNAME")?.let(::sanitizeHttpHeaderValue)
+            ?: runCatching { File("/etc/hostname").readText(StandardCharsets.UTF_8).trim() }.getOrNull()?.let(::sanitizeHttpHeaderValue)
             ?: "Linux-PC"
-    } else {
-        System.getenv("COMPUTERNAME")?.takeIf { it.isNotBlank() } ?: "Windows-PC"
+        DesktopOs.WINDOWS -> System.getenv("COMPUTERNAME")?.let(::sanitizeHttpHeaderValue) ?: "Windows-PC"
     }
 
-    fun readSystemNetBytes(): Pair<Long, Long>? = if (isLinux) {
-        runCatching {
+    /**
+     * OkHttp requires HTTP header values to contain only printable ASCII (`0x20..0x7E`).
+     * macOS ComputerName frequently contains NBSP (`\u00A0`), em-dash (`—`), or Cyrillic characters.
+     */
+    internal fun sanitizeHttpHeaderValue(raw: String): String? {
+        val normalized = raw
+            .replace('\u00A0', ' ')
+            .replace('\u2014', '-')
+            .replace('\u2013', '-')
+            .replace('\u2019', '\'')
+            .replace('\u2018', '\'')
+            .filter { it.code in 0x20..0x7E }
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        return normalized.takeIf { it.isNotBlank() }
+    }
+
+    fun readSystemNetBytes(): Pair<Long, Long>? = when (os) {
+        DesktopOs.MACOS -> runCatching {
+            val proc = ProcessBuilder("netstat", "-ibn").redirectErrorStream(true).start()
+            val content = proc.inputStream.bufferedReader(StandardCharsets.UTF_8).readText()
+            proc.waitFor(3, TimeUnit.SECONDS)
+            parseMacOsNetstatIbn(content)
+        }.getOrNull()
+        DesktopOs.LINUX -> runCatching {
             val content = File("/proc/net/dev").readText(StandardCharsets.UTF_8)
             parseLinuxProcNetDev(content)
         }.getOrNull()
-    } else {
-        runCatching {
+        DesktopOs.WINDOWS -> runCatching {
             val proc = ProcessBuilder("netstat", "-e").redirectErrorStream(true).start()
             val text = proc.inputStream.bufferedReader().readText()
             proc.waitFor()
@@ -339,6 +603,37 @@ object DesktopPlatform {
                 ?.let { line -> Regex("\\d+").findAll(line).map { it.value.toLong() }.toList() }
             if (nums != null && nums.size >= 2) nums[0] to nums[1] else null
         }.getOrNull()
+    }
+
+    internal fun parseMacOsNetstatIbn(content: String): Pair<Long, Long>? {
+        var totalRx = 0L
+        var totalTx = 0L
+        var matched = false
+        content.lineSequence().drop(1).forEach { rawLine ->
+            val cols = rawLine.trim().split(Regex("\\s+"))
+            if (cols.size < 10) return@forEach
+            val iface = cols[0].trimEnd('*')
+            val network = cols[2]
+            if (!network.startsWith("<Link#")) return@forEach
+            if (iface.startsWith("lo") ||
+                iface.startsWith("gif") ||
+                iface.startsWith("stf") ||
+                iface.startsWith("awdl") ||
+                iface.startsWith("llw") ||
+                iface.startsWith("anpi") ||
+                iface.startsWith("XHC") ||
+                iface.startsWith("bridge") ||
+                iface.startsWith("utun")
+            ) {
+                return@forEach
+            }
+            val rx = cols[cols.size - 5].toLongOrNull() ?: return@forEach
+            val tx = cols[cols.size - 2].toLongOrNull() ?: return@forEach
+            totalRx += rx
+            totalTx += tx
+            matched = true
+        }
+        return if (matched) totalRx to totalTx else null
     }
 
     internal fun parseLinuxProcNetDev(content: String): Pair<Long, Long>? {
@@ -367,13 +662,17 @@ object DesktopPlatform {
     /**
      * Configures OS system proxy:
      * - Windows: `HKCU\...\Internet Settings` + WinINet notification
+     * - macOS: `networksetup` (Web, Secure Web, SOCKS Firewall proxy across all active network services)
      * - Linux (KDE Plasma 6/5): `kwriteconfig6`/`kwriteconfig5` (`kioslaverc`) + D-Bus KIO Scheduler reload
      * - Linux (GNOME fallback): `gsettings set org.gnome.system.proxy ...`
      */
     fun setSystemProxy(enabled: Boolean, port: Int): String {
-        if (!isLinux) {
+        if (isWindows) {
             setWindowsSystemProxy(enabled, port)
             return if (enabled) "Системный прокси Windows включён (127.0.0.1:$port)" else "Системный прокси Windows отключён"
+        }
+        if (isMacOs) {
+            return setMacOsSystemProxy(enabled, port)
         }
 
         val desktop = System.getenv("XDG_CURRENT_DESKTOP").orEmpty().lowercase()
@@ -437,6 +736,49 @@ object DesktopPlatform {
         }
     }
 
+    private fun setMacOsSystemProxy(enabled: Boolean, port: Int): String {
+        val networksetup = findInSystemPath("networksetup")?.absolutePath ?: "/usr/sbin/networksetup"
+        val services = runCatching {
+            val proc = ProcessBuilder(networksetup, "-listallnetworkservices")
+                .redirectErrorStream(true)
+                .start()
+            val out = proc.inputStream.bufferedReader(StandardCharsets.UTF_8).readText()
+            proc.waitFor(3, TimeUnit.SECONDS)
+            out.lineSequence()
+                .drop(1) // "An asterisk (*) denotes that a network service is disabled."
+                .map { it.trim() }
+                .filter { it.isNotBlank() && !it.startsWith("*") }
+                .toList()
+        }.getOrDefault(emptyList())
+
+        val configured = mutableListOf<String>()
+        for (service in services) {
+            val ok = runCatching {
+                if (enabled) {
+                    runQuiet(networksetup, "-setwebproxy", service, "127.0.0.1", port.toString())
+                    runQuiet(networksetup, "-setsecurewebproxy", service, "127.0.0.1", port.toString())
+                    runQuiet(networksetup, "-setsocksfirewallproxy", service, "127.0.0.1", port.toString())
+                    runQuiet(
+                        networksetup, "-setproxybypassdomains", service,
+                        "localhost", "127.0.0.1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "*.local",
+                    )
+                } else {
+                    runQuiet(networksetup, "-setwebproxystate", service, "off")
+                    runQuiet(networksetup, "-setsecurewebproxystate", service, "off")
+                    runQuiet(networksetup, "-setsocksfirewallproxystate", service, "off")
+                }
+                true
+            }.getOrDefault(false)
+            if (ok) configured += service
+        }
+        val label = if (configured.isNotEmpty()) "macOS (${configured.joinToString(", ")})" else "macOS"
+        return if (enabled) {
+            "Системный прокси $label включён (127.0.0.1:$port)"
+        } else {
+            "Системный прокси $label отключён"
+        }
+    }
+
     private fun setWindowsSystemProxy(enabled: Boolean, port: Int) {
         val regPath = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"
         runCatching {
@@ -459,10 +801,10 @@ object DesktopPlatform {
         }
     }
 
-    fun isSystemDarkMode(): Boolean = if (isLinux) {
-        readLinuxDarkMode()
-    } else {
-        runCatching {
+    fun isSystemDarkMode(): Boolean = when (os) {
+        DesktopOs.MACOS -> readMacOsDarkMode()
+        DesktopOs.LINUX -> readLinuxDarkMode()
+        DesktopOs.WINDOWS -> runCatching {
             val proc = ProcessBuilder(
                 "reg", "query",
                 "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
@@ -474,10 +816,10 @@ object DesktopPlatform {
         }.getOrDefault(true)
     }
 
-    fun readSystemAccentColor(defaultSeed: Long): Long = if (isLinux) {
-        readLinuxAccentColor(defaultSeed)
-    } else {
-        runCatching {
+    fun readSystemAccentColor(defaultSeed: Long): Long = when (os) {
+        DesktopOs.MACOS -> readMacOsAccentColor(defaultSeed)
+        DesktopOs.LINUX -> readLinuxAccentColor(defaultSeed)
+        DesktopOs.WINDOWS -> runCatching {
             val proc = ProcessBuilder(
                 "reg", "query",
                 "HKCU\\Software\\Microsoft\\Windows\\DWM",
@@ -492,6 +834,37 @@ object DesktopPlatform {
             val b = ((abgr shr 16) and 0xFF)
             (0xFFL shl 24) or (r shl 16) or (g shl 8) or b
         }.getOrDefault(defaultSeed)
+    }
+
+    private fun readMacOsDarkMode(): Boolean = runCatching {
+        val proc = ProcessBuilder("defaults", "read", "-g", "AppleInterfaceStyle")
+            .redirectErrorStream(true)
+            .start()
+        val out = proc.inputStream.bufferedReader(StandardCharsets.UTF_8).readText().trim()
+        proc.waitFor(2, TimeUnit.SECONDS)
+        out.equals("Dark", ignoreCase = true)
+    }.getOrDefault(false)
+
+    private fun readMacOsAccentColor(defaultSeed: Long): Long = runCatching {
+        val proc = ProcessBuilder("defaults", "read", "-g", "AppleAccentColor")
+            .redirectErrorStream(true)
+            .start()
+        val out = proc.inputStream.bufferedReader(StandardCharsets.UTF_8).readText().trim()
+        val code = proc.waitFor()
+        if (code != 0) return@runCatching defaultSeed
+        parseMacOsAccentCode(out.toIntOrNull()) ?: defaultSeed
+    }.getOrDefault(defaultSeed)
+
+    internal fun parseMacOsAccentCode(code: Int?): Long? = when (code) {
+        -1 -> 0xFF8E8E93L // Graphite
+        0 -> 0xFFFF3B30L  // Red
+        1 -> 0xFFFF9500L  // Orange
+        2 -> 0xFFFFCC00L  // Yellow
+        3 -> 0xFF34C759L  // Green
+        4 -> 0xFF007AFFL  // Blue
+        5 -> 0xFFAF52DEL  // Purple
+        6 -> 0xFFFF2D55L  // Pink
+        else -> null
     }
 
     private fun readLinuxDarkMode(): Boolean {
@@ -588,6 +961,13 @@ object DesktopPlatform {
     }
 
     fun openExternalUrl(url: String) {
+        if (isMacOs) {
+            val opened = runCatching {
+                ProcessBuilder("open", url).start()
+                true
+            }.getOrDefault(false)
+            if (opened) return
+        }
         if (isLinux) {
             val opened = runCatching {
                 val xdgOpen = findInSystemPath("xdg-open")?.absolutePath ?: "xdg-open"
@@ -610,6 +990,7 @@ object DesktopPlatform {
     /**
      * Native file chooser:
      * - Windows: AWT `FileDialog` (native Win32 dialog)
+     * - macOS: AWT `FileDialog` (native Cocoa NSOpenPanel / NSSavePanel)
      * - Linux: `kdialog` (native KDE Plasma portal dialog, works on Wayland & X11)
      *   -> fallback `zenity` -> fallback Swing `JFileChooser`
      */
@@ -624,7 +1005,14 @@ object DesktopPlatform {
             if (defaultFile != null) {
                 dialog.file = defaultFile
             } else if (imageFilter && !saveMode) {
-                dialog.file = "*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif"
+                if (isMacOs) {
+                    val allowed = setOf("png", "jpg", "jpeg", "webp", "bmp", "gif")
+                    dialog.setFilenameFilter { _, name ->
+                        name.substringAfterLast('.', "").lowercase() in allowed
+                    }
+                } else {
+                    dialog.file = "*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif"
+                }
             }
             dialog.isVisible = true
             val dir = dialog.directory
@@ -696,6 +1084,88 @@ object DesktopPlatform {
     private fun runQuiet(vararg cmd: String) {
         runCatching {
             ProcessBuilder(*cmd).redirectErrorStream(true).start().waitFor(3, TimeUnit.SECONDS)
+        }
+    }
+
+    /**
+     * Adds or removes the Windows Firewall inbound rule for Allow LAN proxy sharing.
+     * Runs silently inside the already-elevated Windows process (no UAC popup).
+     */
+    fun setWindowsAllowLanFirewallRule(enabled: Boolean, port: Int): Boolean {
+        if (!isWindows) return false
+        val ruleName = "Lumix Allow LAN"
+        return runCatching {
+            // Always clean up existing rule first so port changes don't accumulate stale rules
+            runQuiet("netsh", "advfirewall", "firewall", "delete", "rule", "name=$ruleName")
+            if (enabled) {
+                val proc = ProcessBuilder(
+                    "netsh", "advfirewall", "firewall", "add", "rule",
+                    "name=$ruleName",
+                    "dir=in",
+                    "action=allow",
+                    "protocol=TCP",
+                    "localport=$port",
+                    "profile=private,domain",
+                ).redirectErrorStream(true).start()
+                proc.waitFor(5, TimeUnit.SECONDS) && proc.exitValue() == 0
+            } else {
+                true
+            }
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Generates ready-to-use Apple Shortcuts / AppleScript helpers on macOS
+     * (Connect, Connect Profile, Disconnect, Toggle) backed by the `lumix://` URL scheme.
+     */
+    fun exportMacOsShortcutScripts(baseDir: File): Result<File> = runCatching {
+        val shortcutsDir = File(baseDir, "Shortcuts").apply { mkdirs() }
+        val scripts = mapOf(
+            "Lumix-Connect.command" to "#!/bin/sh\nopen \"lumix://connect\"\n",
+            "Lumix-Disconnect.command" to "#!/bin/sh\nopen \"lumix://disconnect\"\n",
+            "Lumix-Toggle.command" to "#!/bin/sh\nopen \"lumix://toggle\"\n",
+            "README-Shortcuts.txt" to """
+                Apple Shortcuts (Команды) для Lumix на macOS
+                ============================================
+                Используйте действие «Открыть URL» (Open URLs) в приложении «Команды» с адресами:
+                  • Подключить:            lumix://connect
+                  • Подключить профиль:    lumix://connect?profile=НазваниеПрофиля
+                  • Отключить:             lumix://disconnect
+                  • Переключить (Toggle):  lumix://toggle
+                  • Режим TUN / Proxy:     lumix://mode?type=tun  или  lumix://mode?type=proxy
+            """.trimIndent() + "\n",
+        )
+        scripts.forEach { (name, content) ->
+            val file = File(shortcutsDir, name)
+            file.writeText(content, StandardCharsets.UTF_8)
+            if (name.endsWith(".command")) {
+                ensureExecutable(file)
+            }
+        }
+        shortcutsDir
+    }
+
+    fun openMacOsShortcutsApp() {
+        if (!isMacOs) return
+        runCatching { ProcessBuilder("open", "-a", "Shortcuts").start() }
+    }
+
+    /**
+     * Registers `lumix://` custom URL scheme in HKCU\Software\Classes\lumix on Windows
+     * (no administrator privileges required).
+     */
+    fun registerWindowsUrlScheme() {
+        if (!isWindows) return
+        val currentExe = runCatching { ProcessHandle.current().info().command().orElse(null) }
+            .getOrNull()
+            ?.takeIf { it.endsWith(".exe", ignoreCase = true) }
+            ?: return
+        runCatching {
+            val baseKey = "HKCU\\Software\\Classes\\lumix"
+            runQuiet("reg", "add", baseKey, "/ve", "/t", "REG_SZ", "/d", "URL:Lumix Protocol", "/f")
+            runQuiet("reg", "add", baseKey, "/v", "URL Protocol", "/t", "REG_SZ", "/d", "", "/f")
+            runQuiet("reg", "add", "$baseKey\\DefaultIcon", "/ve", "/t", "REG_SZ", "/d", "\"$currentExe\",0", "/f")
+            runQuiet("reg", "add", "$baseKey\\shell\\open\\command", "/ve", "/t", "REG_SZ", "/d", "\"$currentExe\" \"%1\"", "/f")
         }
     }
 }

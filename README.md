@@ -7,6 +7,7 @@
 [![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
 [![Android TV](https://img.shields.io/badge/Android_TV-7.0%2B-4285F4?style=for-the-badge&logo=androidtv&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%2F11_x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
+[![macOS](https://img.shields.io/badge/MACOS-12.0+-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
 [![Linux](https://img.shields.io/badge/Linux-%D0%A3%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B0-1793D1?style=for-the-badge&logo=linux&logoColor=white)](README_LINUX.md)
 [![Core](https://img.shields.io/badge/Core-sing--box_%7C_Xray-8E7CC3?style=for-the-badge)](https://github.com/SagerNet/sing-box)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
@@ -15,7 +16,7 @@
 
 **Русский** · [English](README.en.md)
 
-**Lumix** (`app.querr.lumix`) — быстрый, современный и минималистичный VPN-клиент в эстетике **Material 3 Expressive** для **Android**, **Android TV**, **Windows** и **Linux**.
+**Lumix** (`app.querr.lumix`) — быстрый, современный и минималистичный VPN-клиент в эстетике **Material 3 Expressive** для **Android**, **Android TV**, **Windows**, **macOS** и **Linux (Beta)**.
 
 [Скачать последнюю версию](https://github.com/querr-dev/Lumix/releases/latest) · [Установка на Linux](README_LINUX.md) · [Сообщить об ошибке](https://github.com/querr-dev/Lumix/issues) · [Поддержать проект](https://www.donationalerts.com/r/querrka)
 
@@ -71,7 +72,12 @@
   - *TUN-интерфейс (`Wintun`)* — системный виртуальный адаптер с поддержкой всего TCP/UDP/QUIC-трафика, защитой от петли маршрутизации и раздельным туннелированием по `.exe`.
 - Современное всплывающее меню в системном трее и горячие клавиши: `Ctrl+K` (подключить/отключить), `Ctrl+P` (пинг серверов), `Ctrl+R` (обновить подписки).
 
-### Linux (Arch Linux / CachyOS · KDE Plasma)
+### macOS (12.0+)
+- Оформленный установочный образ **`Lumix-macOS-x64.dmg`** со встроенными ядрами `sing-box` и `Xray`, базами `geoip.dat` / `geosite.dat` и нативной интеграцией macOS.
+- **Системный прокси (`networksetup`) и TUN (`utun`)** с одноразовой установкой помощника (без повторного запроса пароля при каждом подключении).
+- Адаптация под системную тему и акцент macOS, единая URL-схема `lumix://`, перенос подписок по QR-коду, горячие клавиши `⌘K` / `⌘P` / `⌘R` и интеграция с **Apple Shortcuts (Команды)**.
+
+### Linux (Arch Linux / CachyOS · KDE Plasma · Beta)
 - Нативная сборка на Compose Multiplatform / Skia с интерфейсом 1 в 1, поддержкой **Wayland / XWayland**, системного акцента **Monet** из KDE (`kdeglobals`), нативных диалогов `kdialog`, системного прокси KDE (`kioslaverc`) и **TUN-режима** через `/dev/net/tun` (`cap_net_admin` / `pkexec`).
 - Хранение конфигов и данных по стандарту XDG: `~/.config/lumix` и `~/.local/share/lumix`.
 - 👉 **[Подробная инструкция по установке и сборке под Linux (README_LINUX.md)](README_LINUX.md)**

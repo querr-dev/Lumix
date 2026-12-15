@@ -13,6 +13,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,6 +54,9 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.ScreenshotMonitor
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.Terminal
@@ -108,7 +112,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.querr.lumix.desktop.core.DesktopAppUpdateState
 import app.querr.lumix.desktop.core.DesktopAvailableUpdate
+import app.querr.lumix.desktop.core.DesktopDeepLinkParser
 import app.querr.lumix.desktop.core.DesktopFormatters
+import app.querr.lumix.desktop.core.DesktopQrCode
 import app.querr.lumix.desktop.core.LUMIX_DESKTOP_VERSION
 import app.querr.lumix.desktop.model.DesktopCoreEngine
 import app.querr.lumix.desktop.model.DesktopLumixTheme
@@ -148,6 +154,7 @@ fun LumixDesktopApp(
     val appUpdateState by viewModel.appUpdateState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var route by remember { mutableStateOf<DesktopRoute>(DesktopRoute.Tab(DesktopDockTab.HOME)) }
+    var qrSharePayload by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.messages.collect { msg -> snackbarHostState.showSnackbar(msg) }
@@ -205,18 +212,24 @@ fun LumixDesktopApp(
                             onDeleteProfile = viewModel::deleteProfile,
                             onRefreshSub = viewModel::refreshSubscription,
                             onDeleteSub = viewModel::deleteSubscription,
+                            onShareQr = { title, payload -> qrSharePayload = title to payload },
                             onOpenAddScreen = { route = DesktopRoute.Tab(DesktopDockTab.ADD) },
                         )
                         DesktopDockTab.ADD -> MobileAddView(
                             uiState = uiState,
                             snackbarHostState = snackbarHostState,
                             onImport = { text, name ->
-                                viewModel.importFromText(
-                                    rawText = text,
-                                    customName = name,
-                                    onSuccessNavigate = { route = DesktopRoute.Tab(DesktopDockTab.SERVERS) },
-                                )
+                                if (DesktopDeepLinkParser.isLumixUri(text)) {
+                                    viewModel.handleDeepLink(text)
+                                } else {
+                                    viewModel.importFromText(
+                                        rawText = text,
+                                        customName = name,
+                                        onSuccessNavigate = { route = DesktopRoute.Tab(DesktopDockTab.SERVERS) },
+                                    )
+                                }
                             },
+                            onNotify = viewModel::notifyMessage,
                         )
                         DesktopDockTab.SETTINGS -> MobileSettingsView(
                             uiState = uiState,
@@ -229,6 +242,18 @@ fun LumixDesktopApp(
                             onOpenLogs = { route = DesktopRoute.Logs },
                             onSetCoreEngine = viewModel::setCoreEngine,
                             onSetTunnelMode = viewModel::setTunnelMode,
+                            onSetAllowLan = viewModel::setAllowLan,
+                            localLanIpv4 = remember(uiState.settings.allowLan, uiState.vpnState) { viewModel.getLocalLanIpv4() },
+                            onShareQr = { title, payload -> qrSharePayload = title to payload },
+                            onExportMacShortcuts = {
+                                DesktopPlatform.exportMacOsShortcutScripts(DesktopPlatform.dataDir)
+                                    .onSuccess { dir ->
+                                        DesktopPlatform.openExternalUrl(dir.toURI().toString())
+                                        viewModel.notifyMessage("Команды сохранены в ${dir.name}")
+                                    }
+                                    .onFailure { viewModel.notifyMessage(it.message ?: "Ошибка экспорта команд") }
+                            },
+                            onOpenMacShortcutsApp = { DesktopPlatform.openMacOsShortcutsApp() },
                             onSetSendDeviceInfo = viewModel::setSendDeviceInfo,
                             onCopyHwid = { viewModel.notifyCopied("HWID") },
                             onSetPingType = viewModel::setPingType,
@@ -319,6 +344,70 @@ fun LumixDesktopApp(
                             Text("Отмена")
                         }
                     },
+                )
+            }
+
+            val pendingImport = uiState.pendingDeepLinkImport
+            if (pendingImport != null) {
+                AlertDialog(
+                    onDismissRequest = viewModel::dismissDeepLinkImport,
+                    icon = { Icon(Icons.Rounded.Download, contentDescription = null) },
+                    title = { Text("Подтвердите импорт") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Добавить подписку или конфигурацию из внешней ссылки?",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            if (!pendingImport.name.isNullOrBlank()) {
+                                Text(
+                                    text = "Название: ${pendingImport.name}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = pendingImport.url,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    maxLines = 4,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(10.dp),
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                viewModel.confirmDeepLinkImport {
+                                    route = DesktopRoute.Tab(DesktopDockTab.HOME)
+                                }
+                            },
+                        ) {
+                            Text("Импортировать")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = viewModel::dismissDeepLinkImport) {
+                            Text("Отмена")
+                        }
+                    },
+                )
+            }
+
+            val activeQr = qrSharePayload
+            if (activeQr != null) {
+                DesktopQrShareDialog(
+                    title = activeQr.first,
+                    payload = activeQr.second,
+                    onCopy = { viewModel.notifyCopied("Ссылка") },
+                    onDismiss = { qrSharePayload = null },
                 )
             }
 
@@ -435,6 +524,7 @@ private fun MobileServersView(
     onDeleteProfile: (String) -> Unit,
     onRefreshSub: (String) -> Unit,
     onDeleteSub: (String) -> Unit,
+    onShareQr: (title: String, payload: String) -> Unit,
     onOpenAddScreen: () -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -566,6 +656,26 @@ private fun MobileServersView(
                     },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                 )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(
+                        onClick = {
+                            val sub = activeTab.subscription
+                            onShareQr(
+                                "Подписка «${sub.name}»",
+                                DesktopDeepLinkParser.buildImportUri(sub.url, sub.name),
+                            )
+                        },
+                    ) {
+                        Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Поделиться QR")
+                    }
+                }
             } else {
                 Spacer(modifier = Modifier.height(6.dp))
             }
@@ -641,6 +751,12 @@ private fun MobileServersView(
                             isExcludedFromAutoSelect = isExcluded,
                             onClick = { onSelectProfile(profile.id) },
                             onToggleExclusion = { onToggleExclude(profile.id, profile.name) },
+                            onShareQr = {
+                                onShareQr(
+                                    profile.name,
+                                    DesktopDeepLinkParser.buildImportUri(profile.rawUri, profile.name),
+                                )
+                            },
                             onDelete = { onDeleteProfile(profile.id) },
                         )
                     }
@@ -750,6 +866,7 @@ private fun DedicatedServerRow(
     isExcludedFromAutoSelect: Boolean,
     onClick: () -> Unit,
     onToggleExclusion: () -> Unit,
+    onShareQr: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val containerColor = if (isSelected) {
@@ -842,6 +959,17 @@ private fun DedicatedServerRow(
         // Button next to server (replacing touch swipe on Windows desktop)
         if (!profile.isInfoBanner) {
             IconButton(
+                onClick = onShareQr,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.QrCode2,
+                    contentDescription = "Поделиться QR",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+            IconButton(
                 onClick = onToggleExclusion,
                 modifier = Modifier.size(32.dp),
             ) {
@@ -895,6 +1023,7 @@ private fun MobileAddView(
     uiState: DesktopUiState,
     snackbarHostState: SnackbarHostState,
     onImport: (String, String?) -> Unit,
+    onNotify: (String) -> Unit,
 ) {
     var inputText by remember { mutableStateOf("") }
     var customName by remember { mutableStateOf("") }
@@ -958,6 +1087,60 @@ private fun MobileAddView(
                                 inputText = raw
                                 onImport(raw, null)
                             }
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                QuickImportCard(
+                    title = "QR буфер",
+                    subtitle = "Картинка",
+                    icon = Icons.Rounded.QrCodeScanner,
+                    onClick = {
+                        val decoded = DesktopQrCode.decodeFromClipboard()
+                        if (decoded != null) {
+                            inputText = decoded
+                            onImport(decoded, null)
+                        } else {
+                            onNotify("QR-код в буфере обмена не найден")
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                QuickImportCard(
+                    title = "QR файл",
+                    subtitle = "PNG / JPG",
+                    icon = Icons.Rounded.QrCode2,
+                    onClick = {
+                        val imgFile = pickWindowsFile("Выберите изображение с QR-кодом", imageFilter = true)
+                        if (imgFile != null && imgFile.exists()) {
+                            val decoded = DesktopQrCode.decodeFromFile(imgFile)
+                            if (decoded != null) {
+                                inputText = decoded
+                                onImport(decoded, null)
+                            } else {
+                                onNotify("QR-код на изображении не распознан")
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                QuickImportCard(
+                    title = "QR экран",
+                    subtitle = "Снимок",
+                    icon = Icons.Rounded.ScreenshotMonitor,
+                    onClick = {
+                        val decoded = DesktopQrCode.decodeFromScreen()
+                        if (decoded != null) {
+                            inputText = decoded
+                            onImport(decoded, null)
+                        } else {
+                            onNotify("QR-код на экране не найден")
                         }
                     },
                     modifier = Modifier.weight(1f),
@@ -1104,6 +1287,11 @@ private fun MobileSettingsView(
     onOpenLogs: () -> Unit,
     onSetCoreEngine: (DesktopCoreEngine) -> Unit,
     onSetTunnelMode: (DesktopTunnelMode) -> Unit,
+    onSetAllowLan: (Boolean) -> Unit,
+    localLanIpv4: String?,
+    onShareQr: (title: String, payload: String) -> Unit,
+    onExportMacShortcuts: () -> Unit,
+    onOpenMacShortcutsApp: () -> Unit,
     onSetSendDeviceInfo: (Boolean) -> Unit,
     onCopyHwid: () -> Unit,
     onSetPingType: (DesktopPingType) -> Unit,
@@ -1456,6 +1644,141 @@ private fun MobileSettingsView(
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Text(mode.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(mode.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+
+            // Windows-only: Allow LAN proxy sharing
+            if (DesktopPlatform.isWindows) {
+                Text("Сеть (Windows)", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp))
+                Surface(
+                    shape = RoundedCornerShape(corner),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { onSetAllowLan(!settings.allowLan) },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Раздача VPN по локальной сети (Allow LAN)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "Открывает локальный прокси (0.0.0.0:${settings.mixedPort}) и правило Брандмауэра Windows",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(checked = settings.allowLan, onCheckedChange = onSetAllowLan)
+                        }
+
+                        if (settings.allowLan) {
+                            val ipDisplay = localLanIpv4 ?: "IP не определён"
+                            val proxyAddr = if (localLanIpv4 != null) "${localLanIpv4}:${settings.mixedPort}" else "127.0.0.1:${settings.mixedPort}"
+                            val socksUri = "socks5://$proxyAddr#Lumix-LAN"
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Адрес прокси в локальной сети", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            text = "$ipDisplay : ${settings.mixedPort}",
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(proxyAddr))
+                                            onCopyHwid()
+                                        },
+                                        modifier = Modifier.size(34.dp),
+                                    ) {
+                                        Icon(Icons.Rounded.ContentCopy, contentDescription = "Копировать адрес", modifier = Modifier.size(18.dp))
+                                    }
+                                    IconButton(
+                                        onClick = { onShareQr("Allow LAN ($proxyAddr)", socksUri) },
+                                        modifier = Modifier.size(34.dp),
+                                    ) {
+                                        Icon(Icons.Rounded.QrCode2, contentDescription = "QR для подключения", modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // macOS-only: Apple Shortcuts (Команды) integration
+            if (DesktopPlatform.isMacOs) {
+                Text("Apple Shortcuts (Команды)", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp))
+                Surface(
+                    shape = RoundedCornerShape(corner),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "Управляйте Lumix через «Команды» (Shortcuts) и Siri с помощью URL-действий:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val shortcutActions = listOf(
+                            "Подключить" to "lumix://connect",
+                            "Отключить" to "lumix://disconnect",
+                            "Переключить (Toggle)" to "lumix://toggle",
+                        )
+                        shortcutActions.forEach { (label, uri) ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(uri, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(uri))
+                                            onCopyHwid()
+                                        },
+                                        modifier = Modifier.size(32.dp),
+                                    ) {
+                                        Icon(Icons.Rounded.ContentCopy, contentDescription = "Копировать URL", modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = onExportMacShortcuts,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Text("Создать скрипты", maxLines = 1)
+                            }
+                            Button(
+                                onClick = onOpenMacShortcutsApp,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Text("Открыть Команды", maxLines = 1)
+                            }
+                        }
                     }
                 }
             }
@@ -1927,6 +2250,79 @@ private fun DesktopAppUpdateDialogHost(
                         }
                     }
                 }
+            }
+        },
+    )
+}
+
+@Composable
+private fun DesktopQrShareDialog(
+    title: String,
+    payload: String,
+    onCopy: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val clipboard = LocalClipboardManager.current
+    val qrBitmap = remember(payload) { DesktopQrCode.generateQrBitmap(payload, sizePx = 520) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.QrCode2, contentDescription = null) },
+        title = {
+            Text(
+                text = title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (qrBitmap != null) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color.White,
+                        tonalElevation = 2.dp,
+                    ) {
+                        Image(
+                            bitmap = qrBitmap,
+                            contentDescription = "QR-код",
+                            modifier = Modifier
+                                .padding(12.dp)
+                                .size(220.dp),
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "Не удалось сгенерировать QR-код",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Text(
+                    text = "Отсканируйте QR-код в Lumix на другом устройстве (Android / Windows / macOS)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    clipboard.setText(AnnotatedString(payload))
+                    onCopy()
+                },
+            ) {
+                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Копировать")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Закрыть")
             }
         },
     )

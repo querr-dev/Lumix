@@ -4,6 +4,8 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import app.querr.lumix.core.common.LumixDeepLinkCommand
+import app.querr.lumix.core.common.LumixDeepLinkParser
 import app.querr.lumix.core.network.AutoSelectExclusionRules
 import app.querr.lumix.core.network.TvPairTarget
 import app.querr.lumix.core.network.TvSyncClient
@@ -42,6 +44,7 @@ data class ServerProfileUiItem(
     val latencyMs: Int?,
     val canDelete: Boolean,
     val isExcludedFromAutoSelect: Boolean = false,
+    val rawUri: String = "",
 )
 
 @Immutable
@@ -80,6 +83,9 @@ class DashboardViewModel @Inject constructor(
     private val _pendingTvTarget = MutableStateFlow<TvPairTarget?>(null)
     val pendingTvTarget: StateFlow<TvPairTarget?> = _pendingTvTarget
 
+    private val _pendingDeepLinkImport = MutableStateFlow<LumixDeepLinkCommand.Import?>(null)
+    val pendingDeepLinkImport: StateFlow<LumixDeepLinkCommand.Import?> = _pendingDeepLinkImport
+
     private val _isSendingToTv = MutableStateFlow(false)
     val isSendingToTv: StateFlow<Boolean> = _isSendingToTv
 
@@ -101,6 +107,7 @@ class DashboardViewModel @Inject constructor(
                 countryFlag = p.countryFlag,
                 latencyMs = p.latencyMs,
                 canDelete = p.subscriptionId == null,
+                rawUri = p.rawUri,
                 isExcludedFromAutoSelect = AutoSelectExclusionRules.isExcluded(
                     profileId = p.id,
                     profileName = p.name,
@@ -275,9 +282,71 @@ class DashboardViewModel @Inject constructor(
         val tvTarget = TvPairTarget.parse(rawPayload)
         if (tvTarget != null) {
             _pendingTvTarget.value = tvTarget
-        } else {
-            onImportFromText(rawPayload)
+            return
         }
+        if (LumixDeepLinkParser.isLumixUri(rawPayload)) {
+            handleLumixDeepLink(rawPayload)
+            return
+        }
+        onImportFromText(rawPayload)
+    }
+
+    fun handleLumixDeepLink(rawUri: String) {
+        val cmd = LumixDeepLinkParser.parse(rawUri)
+        if (cmd == null) {
+            viewModelScope.launch { _events.emit(DashboardEvent.ShowMessage("Нераспознанная ссылка lumix://")) }
+            return
+        }
+        when (cmd) {
+            is LumixDeepLinkCommand.Import -> {
+                _pendingDeepLinkImport.value = cmd
+            }
+            is LumixDeepLinkCommand.Connect -> {
+                viewModelScope.launch {
+                    val state = uiState.value
+                    val profileName = cmd.profileName
+                    if (profileName != null) {
+                        val matched = state.profileItems.firstOrNull {
+                            it.name.equals(profileName, ignoreCase = true)
+                        } ?: state.profileItems.firstOrNull {
+                            it.name.contains(profileName, ignoreCase = true)
+                        }
+                        if (matched != null) {
+                            repository.selectProfile(matched.id)
+                            _events.emit(DashboardEvent.RequestVpnStart(matched.id))
+                        } else {
+                            _events.emit(DashboardEvent.ShowMessage("Профиль «$profileName» не найден"))
+                        }
+                    } else if (state.vpnState !is VpnState.Connected && state.vpnState !is VpnState.Connecting) {
+                        onToggleConnection()
+                    }
+                }
+            }
+            LumixDeepLinkCommand.Disconnect -> {
+                viewModelScope.launch {
+                    if (uiState.value.vpnState is VpnState.Connected || uiState.value.vpnState is VpnState.Connecting) {
+                        _events.emit(DashboardEvent.RequestVpnStop)
+                    }
+                }
+            }
+            LumixDeepLinkCommand.Toggle -> onToggleConnection()
+            is LumixDeepLinkCommand.SetMode -> {
+                viewModelScope.launch {
+                    val label = if (cmd.mode == "tun") "VPN (TUN)" else "Прокси (на Android используется системный VPN)"
+                    _events.emit(DashboardEvent.ShowMessage("Режим: $label"))
+                }
+            }
+        }
+    }
+
+    fun onConfirmDeepLinkImport() {
+        val pending = _pendingDeepLinkImport.value ?: return
+        _pendingDeepLinkImport.value = null
+        onImportFromText(rawText = pending.url, customName = pending.name)
+    }
+
+    fun onDismissDeepLinkImport() {
+        _pendingDeepLinkImport.value = null
     }
 
     fun onDismissTvTransfer() {

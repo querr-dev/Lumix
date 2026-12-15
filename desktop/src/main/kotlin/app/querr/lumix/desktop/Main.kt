@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.loadImageBitmap
@@ -54,6 +55,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import app.querr.lumix.desktop.core.DesktopDeepLinkParser
 import app.querr.lumix.desktop.core.DesktopRepository
 import app.querr.lumix.desktop.core.DesktopSingBoxEngine
 import app.querr.lumix.desktop.model.DesktopVpnState
@@ -61,6 +63,7 @@ import app.querr.lumix.desktop.platform.DesktopPlatform
 import app.querr.lumix.desktop.ui.DesktopViewModel
 import app.querr.lumix.desktop.ui.LumixDesktopApp
 import app.querr.lumix.desktop.ui.LumixDesktopTheme
+import java.awt.Desktop
 import java.awt.Dimension
 import java.awt.GraphicsEnvironment
 import java.awt.SystemTray
@@ -72,20 +75,87 @@ import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
 import java.io.File
 import java.io.RandomAccessFile
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.nio.channels.FileLock
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
+import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 private var singleInstanceLock: FileLock? = null
+private var ipcServerSocket: ServerSocket? = null
+private val pendingIncomingUris = CopyOnWriteArrayList<String>()
+@Volatile
+private var incomingUriListener: ((String) -> Unit)? = null
 
-private fun acquireSingleInstanceOrExit(): Boolean {
+private fun deliverIncomingUri(uri: String) {
+    val listener = incomingUriListener
+    if (listener != null) {
+        listener(uri)
+    } else {
+        pendingIncomingUris.add(uri)
+    }
+}
+
+private fun forwardToRunningInstance(payload: String): Boolean = runCatching {
+    val portFile = File(DesktopPlatform.dataDir, "lumix-ipc.port")
+    if (!portFile.exists()) return@runCatching false
+    val port = portFile.readText(StandardCharsets.US_ASCII).trim().toIntOrNull() ?: return@runCatching false
+    Socket().use { socket ->
+        socket.connect(InetSocketAddress(InetAddress.getLoopbackAddress(), port), 1200)
+        socket.getOutputStream().write("$payload\n".toByteArray(StandardCharsets.UTF_8))
+        socket.getOutputStream().flush()
+    }
+    true
+}.getOrDefault(false)
+
+private fun startSingleInstanceIpcServer() {
+    runCatching {
+        val dir = DesktopPlatform.dataDir.apply { mkdirs() }
+        val server = ServerSocket(0, 8, InetAddress.getLoopbackAddress())
+        ipcServerSocket = server
+        val portFile = File(dir, "lumix-ipc.port")
+        portFile.writeText(server.localPort.toString(), StandardCharsets.US_ASCII)
+        portFile.deleteOnExit()
+        thread(isDaemon = true, name = "lumix-ipc-server") {
+            while (!server.isClosed) {
+                runCatching {
+                    server.accept().use { client ->
+                        client.soTimeout = 2000
+                        val line = client.getInputStream().bufferedReader(StandardCharsets.UTF_8).readLine()?.trim()
+                        if (!line.isNullOrBlank()) {
+                            deliverIncomingUri(line)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun installMacOsOpenUriHandler() {
+    runCatching {
+        if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_OPEN_URI)) {
+            Desktop.getDesktop().setOpenURIHandler { event ->
+                event.uri?.toString()?.takeIf { it.isNotBlank() }?.let(::deliverIncomingUri)
+            }
+        }
+    }
+}
+
+private fun acquireSingleInstanceOrExit(initialUri: String?): Boolean {
     return runCatching {
         val dir = DesktopPlatform.dataDir.apply { mkdirs() }
         val lockFile = File(dir, "lumix-instance.lock")
         val channel = RandomAccessFile(lockFile, "rw").channel
         val lock = channel.tryLock()
         if (lock == null) {
+            forwardToRunningInstance(initialUri ?: "SHOW")
             false
         } else {
             singleInstanceLock = lock
@@ -94,17 +164,23 @@ private fun acquireSingleInstanceOrExit(): Boolean {
     }.getOrDefault(true)
 }
 
-private fun relaunchAsAdministratorIfNeeded() {
-    // Only Windows uses full-process UAC elevation; on Linux GUI must stay in the user's Wayland/X11 session.
+private fun relaunchAsAdministratorIfNeeded(args: Array<String>) {
+    // Only Windows uses full-process UAC elevation; on Linux/macOS GUI stays in the user session.
     if (!DesktopPlatform.isWindows) return
     if (DesktopPlatform.isElevated()) return
     val currentExe = runCatching { ProcessHandle.current().info().command().orElse(null) }.getOrNull() ?: return
     if (!currentExe.endsWith("Lumix.exe", ignoreCase = true)) return
     val escaped = currentExe.replace("'", "''")
+    val argListClause = if (args.isNotEmpty()) {
+        val escapedArgs = args.joinToString(",") { "'${it.replace("'", "''")}'" }
+        " -ArgumentList @($escapedArgs)"
+    } else {
+        ""
+    }
     val launched = runCatching {
         ProcessBuilder(
             "powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command",
-            "Start-Process -FilePath '$escaped' -Verb RunAs",
+            "Start-Process -FilePath '$escaped'$argListClause -Verb RunAs",
         ).start().waitFor() == 0
     }.getOrDefault(false)
     if (launched) {
@@ -112,15 +188,27 @@ private fun relaunchAsAdministratorIfNeeded() {
     }
 }
 
-fun main() {
+fun main(args: Array<String>) {
+    if (DesktopPlatform.isMacOs) {
+        System.setProperty("apple.awt.application.name", "Lumix")
+        System.setProperty("apple.awt.application.appearance", "system")
+    }
     if (DesktopPlatform.isLinux) {
         // Crisp subpixel/AA font rendering on KDE Plasma (Wayland/XWayland)
         System.setProperty("awt.useSystemAAFontSettings", "on")
         System.setProperty("swing.aatext", "true")
     }
-    relaunchAsAdministratorIfNeeded()
-    if (!acquireSingleInstanceOrExit()) {
+    val initialUri = args.firstOrNull { DesktopDeepLinkParser.isLumixUri(it) }
+    // Check single-instance BEFORE UAC relaunch so clicking lumix:// while Lumix is running never pops up UAC
+    if (!acquireSingleInstanceOrExit(initialUri)) {
         exitProcess(0)
+    }
+    relaunchAsAdministratorIfNeeded(args)
+    DesktopPlatform.registerWindowsUrlScheme()
+    installMacOsOpenUriHandler()
+    startSingleInstanceIpcServer()
+    if (initialUri != null) {
+        pendingIncomingUris.add(initialUri)
     }
     application {
         val configDir = remember { DesktopPlatform.configDir.apply { mkdirs() } }
@@ -135,6 +223,32 @@ fun main() {
         var isWindowVisible by remember { mutableStateOf(true) }
         var isTrayMenuOpen by remember { mutableStateOf(false) }
         var trayMenuPos by remember { mutableStateOf<WindowPosition>(WindowPosition.Aligned(Alignment.BottomEnd)) }
+
+        DisposableEffect(viewModel) {
+            val handler: (String) -> Unit = { payload ->
+                SwingUtilities.invokeLater {
+                    if (payload.equals("SHOW", ignoreCase = true)) {
+                        isWindowVisible = true
+                    } else if (DesktopDeepLinkParser.isLumixUri(payload)) {
+                        val parsed = DesktopDeepLinkParser.parse(payload)
+                        if (parsed is app.querr.lumix.desktop.core.DesktopDeepLinkCommand.Import) {
+                            isWindowVisible = true
+                        }
+                        viewModel.handleDeepLink(payload)
+                    }
+                }
+            }
+            incomingUriListener = handler
+            val queued = pendingIncomingUris.toList()
+            pendingIncomingUris.clear()
+            queued.forEach(handler)
+            onDispose {
+                if (incomingUriListener === handler) {
+                    incomingUriListener = null
+                }
+                runCatching { ipcServerSocket?.close() }
+            }
+        }
 
         val iconPainter = remember {
             runCatching {
@@ -160,11 +274,16 @@ fun main() {
                                             val screenBounds = GraphicsEnvironment.getLocalGraphicsEnvironment()
                                                 .maximumWindowBounds
                                             val dpi = Toolkit.getDefaultToolkit().screenResolution
-                                            val scale = if (dpi > 0) (dpi / 96f).coerceIn(1f, 3f) else 1f
+                                            val scale = if (DesktopPlatform.isMacOs) 1f else if (dpi > 0) (dpi / 96f).coerceIn(1f, 3f) else 1f
                                             val menuW = 248
                                             val menuH = 216
                                             val rawX = (e.xOnScreen / scale).toInt() - (menuW / 2)
-                                            val rawY = (e.yOnScreen / scale).toInt() - menuH - 12
+                                            val rawY = if (DesktopPlatform.isMacOs) {
+                                                // macOS menu bar is at the top of the screen
+                                                (e.yOnScreen / scale).toInt() + 12
+                                            } else {
+                                                (e.yOnScreen / scale).toInt() - menuH - 12
+                                            }
                                             val maxX = (screenBounds.width / scale).toInt() - menuW - 8
                                             val clampedX = rawX.coerceIn(8, maxX.coerceAtLeast(8))
                                             val clampedY = rawY.coerceAtLeast(8)
@@ -314,7 +433,8 @@ fun main() {
             title = "Lumix",
             icon = iconPainter,
             onPreviewKeyEvent = { event ->
-                if (event.type == KeyEventType.KeyDown && event.isCtrlPressed) {
+                val primaryModifier = if (DesktopPlatform.isMacOs) (event.isMetaPressed || event.isCtrlPressed) else event.isCtrlPressed
+                if (event.type == KeyEventType.KeyDown && primaryModifier) {
                     when (event.key) {
                         Key.K -> {
                             viewModel.toggleConnection()

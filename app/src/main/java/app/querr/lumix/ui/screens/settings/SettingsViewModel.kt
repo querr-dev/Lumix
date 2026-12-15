@@ -119,6 +119,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.setConnectOnAppOpen(enabled) }
     }
 
+    fun setAutoConnectOnBoot(enabled: Boolean) {
+        viewModelScope.launch { repository.setAutoConnectOnBoot(enabled) }
+    }
+
     fun setSubRequestTimeoutSeconds(seconds: Int) {
         viewModelScope.launch { repository.setSubRequestTimeoutSeconds(seconds) }
     }

@@ -2,6 +2,8 @@ package app.querr.lumix.desktop.ui
 
 import app.querr.lumix.desktop.core.DesktopAppUpdateState
 import app.querr.lumix.desktop.core.DesktopAvailableUpdate
+import app.querr.lumix.desktop.core.DesktopDeepLinkCommand
+import app.querr.lumix.desktop.core.DesktopDeepLinkParser
 import app.querr.lumix.desktop.core.DesktopRepository
 import app.querr.lumix.desktop.core.DesktopSingBoxEngine
 import app.querr.lumix.desktop.core.DesktopUpdateManager
@@ -46,6 +48,7 @@ data class DesktopUiState(
     val isRefreshing: Boolean = false,
     val isImporting: Boolean = false,
     val unsupportedXrayProfilePrompt: DesktopServerProfile? = null,
+    val pendingDeepLinkImport: DesktopDeepLinkCommand.Import? = null,
 ) {
     val selectedProfile: DesktopServerProfile?
         get() = profiles.firstOrNull { it.id == settings.selectedProfileId } ?: profiles.firstOrNull()
@@ -93,6 +96,7 @@ class DesktopViewModel(
     private val _isRefreshing = MutableStateFlow(false)
     private val _isImporting = MutableStateFlow(false)
     private val _unsupportedXrayPrompt = MutableStateFlow<DesktopServerProfile?>(null)
+    private val _pendingDeepLinkImport = MutableStateFlow<DesktopDeepLinkCommand.Import?>(null)
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
@@ -111,8 +115,8 @@ class DesktopViewModel(
         _trafficStats,
         repository.state,
         combine(_isPinging, _isRefreshing, _isImporting) { p, r, i -> Triple(p, r, i) },
-        _unsupportedXrayPrompt,
-    ) { vpn, traffic, storage, flags, xrayPrompt ->
+        combine(_unsupportedXrayPrompt, _pendingDeepLinkImport) { x, d -> x to d },
+    ) { vpn, traffic, storage, flags, prompts ->
         DesktopUiState(
             vpnState = vpn,
             trafficStats = traffic,
@@ -122,7 +126,8 @@ class DesktopViewModel(
             isPinging = flags.first,
             isRefreshing = flags.second,
             isImporting = flags.third,
-            unsupportedXrayProfilePrompt = xrayPrompt,
+            unsupportedXrayProfilePrompt = prompts.first,
+            pendingDeepLinkImport = prompts.second,
         )
     }.stateIn(scope, SharingStarted.Eagerly, DesktopUiState())
 
@@ -258,6 +263,7 @@ class DesktopViewModel(
                     mixedPort = state.settings.mixedPort,
                     splitTunnelApps = state.settings.splitTunnelApps,
                     splitTunnelAllowListMode = state.settings.splitTunnelAllowListMode,
+                    allowLan = state.settings.allowLan,
                     onUnexpectedExit = { reason ->
                         _vpnState.value = DesktopVpnState.Error(reason)
                         _messages.tryEmit(reason)
@@ -511,6 +517,85 @@ class DesktopViewModel(
             .onFailure { _messages.tryEmit(it.message ?: "Ошибка чтения файла темы") }
             .getOrNull()
 
+    fun setAllowLan(enabled: Boolean) {
+        if (!DesktopPlatform.isWindows) return
+        val port = uiState.value.settings.mixedPort
+        repository.updateSettings { it.copy(allowLan = enabled) }
+        scope.launch(Dispatchers.IO) {
+            val fwOk = DesktopPlatform.setWindowsAllowLanFirewallRule(enabled = enabled, port = port)
+            val statusMsg = if (enabled) {
+                if (fwOk) "Allow LAN включён (порт $port открыт в Брандмауэре Windows)"
+                else "Allow LAN включён (порт $port; проверьте Брандмауэр Windows)"
+            } else {
+                "Allow LAN отключён (правило Брандмауэра удалено)"
+            }
+            _messages.tryEmit(statusMsg)
+            if (_vpnState.value is DesktopVpnState.Connected) {
+                connect()
+            }
+        }
+    }
+
+    fun getLocalLanIpv4(): String? = engine.findPhysicalLanIpv4()
+
     fun clearLogs() = engine.clearLogs()
     fun shutdown() = engine.stopSync()
+
+    fun handleDeepLink(rawUri: String) {
+        val cmd = DesktopDeepLinkParser.parse(rawUri)
+        if (cmd == null) {
+            _messages.tryEmit("Нераспознанная ссылка lumix://")
+            return
+        }
+        when (cmd) {
+            is DesktopDeepLinkCommand.Import -> {
+                _pendingDeepLinkImport.value = cmd
+            }
+            is DesktopDeepLinkCommand.Connect -> {
+                val targetName = cmd.profileName
+                if (targetName != null) {
+                    val matched = uiState.value.profiles.firstOrNull {
+                        it.name.equals(targetName, ignoreCase = true)
+                    } ?: uiState.value.profiles.firstOrNull {
+                        it.name.contains(targetName, ignoreCase = true)
+                    }
+                    if (matched != null) {
+                        repository.selectProfile(matched.id)
+                        connect(overrideProfile = matched)
+                    } else {
+                        _messages.tryEmit("Профиль «$targetName» не найден")
+                    }
+                } else {
+                    connect()
+                }
+            }
+            DesktopDeepLinkCommand.Disconnect -> disconnect()
+            DesktopDeepLinkCommand.Toggle -> toggleConnection()
+            is DesktopDeepLinkCommand.SetMode -> {
+                repository.updateSettings { it.copy(tunnelMode = cmd.mode) }
+                _messages.tryEmit("Режим подключения: ${cmd.mode.title}")
+                if (_vpnState.value is DesktopVpnState.Connected) {
+                    connect()
+                }
+            }
+        }
+    }
+
+    fun confirmDeepLinkImport(onSuccessNavigate: (() -> Unit)? = null) {
+        val pending = _pendingDeepLinkImport.value ?: return
+        _pendingDeepLinkImport.value = null
+        importFromText(rawText = pending.url, customName = pending.name, onSuccessNavigate = onSuccessNavigate)
+    }
+
+    fun dismissDeepLinkImport() {
+        _pendingDeepLinkImport.value = null
+    }
+
+    fun requestImportConfirmation(url: String, name: String? = null) {
+        _pendingDeepLinkImport.value = DesktopDeepLinkCommand.Import(url = url, name = name)
+    }
+
+    fun notifyMessage(message: String) {
+        _messages.tryEmit(message)
+    }
 }

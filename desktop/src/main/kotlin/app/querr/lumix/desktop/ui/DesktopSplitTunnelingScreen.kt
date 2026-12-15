@@ -123,8 +123,11 @@ fun DesktopSplitTunnelingScreen(
                     onValueChange = { manualExe = it },
                     placeholder = {
                         Text(
-                            if (DesktopPlatform.isLinux) "Добавить вручную (например, firefox)"
-                            else "Добавить вручную (например, game.exe)",
+                            when {
+                                DesktopPlatform.isMacOs -> "Добавить вручную (например, Safari)"
+                                DesktopPlatform.isLinux -> "Добавить вручную (например, firefox)"
+                                else -> "Добавить вручную (например, game.exe)"
+                            },
                         )
                     },
                     singleLine = true,

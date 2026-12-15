@@ -1,0 +1,158 @@
+name: Update Auto-Updater Manifest (update.json)
+
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to generate update.json from (leave empty for latest release)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  update-manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate update.json with SHA-256 checksums
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          TAG="${INPUT_TAG:-${EVENT_TAG:-}}"
+          mkdir -p /tmp/release_assets
+
+          if [ -n "$TAG" ]; then
+            gh release view "$TAG" --json tagName,body,publishedAt,url,assets,isPrerelease,isDraft > /tmp/release.json
+          else
+            gh release view --json tagName,body,publishedAt,url,assets,isPrerelease,isDraft > /tmp/release.json
+          fi
+
+          python3 - << 'EOF'
+          import hashlib
+          import json
+          import os
+          import re
+          import subprocess
+          import urllib.request
+
+          with open("/tmp/release.json", "r", encoding="utf-8") as f:
+              rel = json.load(f)
+
+          if rel.get("isDraft") or rel.get("isPrerelease"):
+              print("Skipping draft/prerelease.")
+              raise SystemExit(0)
+
+          raw_tag = rel.get("tagName", "").strip()
+          version_name = re.sub(r"^[vV]", "", raw_tag)
+          body = (rel.get("body") or "").strip()
+          published_at = rel.get("publishedAt") or ""
+          release_url = rel.get("url") or f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/latest"
+
+          existing = {}
+          if os.path.exists("update.json"):
+              try:
+                  with open("update.json", "r", encoding="utf-8") as ef:
+                      existing = json.load(ef)
+              except Exception:
+                  existing = {}
+
+          min_supported = existing.get("minSupportedVersion", "1.0.0")
+          m = re.search(r"minSupportedVersion\s*:\s*([0-9]+\.[0-9]+\.[0-9]+)", body, re.IGNORECASE)
+          if m:
+              min_supported = m.group(1)
+
+          def download_and_hash(asset_name: str, download_url: str):
+              dest = os.path.join("/tmp/release_assets", asset_name)
+              subprocess.run(
+                  ["gh", "release", "download", raw_tag, "-p", asset_name, "-D", "/tmp/release_assets", "--clobber"],
+                  check=True,
+              )
+              h = hashlib.sha256()
+              with open(dest, "rb") as af:
+                  while True:
+                      chunk = af.read(1024 * 1024)
+                      if not chunk:
+                          break
+                      h.update(chunk)
+              return {
+                  "url": download_url,
+                  "sha256": h.hexdigest(),
+                  "sizeBytes": os.path.getsize(dest),
+              }
+
+          android_entry = existing.get("android", {"url": "", "sha256": "", "sizeBytes": 0})
+          tv_entry = existing.get("androidTv", {"url": "", "sha256": "", "sizeBytes": 0})
+          win_entry = existing.get("windows", {"url": "", "sha256": "", "sizeBytes": 0})
+
+          for asset in rel.get("assets", []):
+              name = asset.get("name", "")
+              url = asset.get("url", "")
+              lower = name.lower()
+              # Resolve browser_download_url
+              browser_url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{raw_tag}/{name}"
+              if lower.endswith(".apk") and ("tv" in lower):
+                  tv_entry = download_and_hash(name, browser_url)
+              elif lower.endswith(".apk"):
+                  android_entry = download_and_hash(name, browser_url)
+              elif lower.endswith(".exe"):
+                  win_entry = download_and_hash(name, browser_url)
+
+          # Preserve per-platform versionName: explicit override in release body
+          # (androidVersion / androidTvVersion / windowsVersion: X.Y.Z) wins,
+          # otherwise keep the value already stored in the existing block.
+          def with_platform_version(entry, existing_entry, body_key):
+              entry = dict(entry)
+              ver = None
+              mv = re.search(body_key + r"\s*:\s*([0-9]+\.[0-9]+\.[0-9]+)", body, re.IGNORECASE)
+              if mv:
+                  ver = mv.group(1)
+              elif isinstance(existing_entry, dict) and existing_entry.get("versionName"):
+                  ver = existing_entry["versionName"]
+              entry.pop("versionName", None)
+              if ver:
+                  return {"versionName": ver, **entry}
+              return entry
+
+          android_entry = with_platform_version(android_entry, existing.get("android"), "androidVersion")
+          tv_entry = with_platform_version(tv_entry, existing.get("androidTv"), "androidTvVersion")
+          win_entry = with_platform_version(win_entry, existing.get("windows"), "windowsVersion")
+
+          manifest = {
+              "versionName": version_name,
+              "minSupportedVersion": min_supported,
+              "publishedAt": published_at,
+              "releasePageUrl": release_url,
+              "changelog": body or f"Обновление Lumix {version_name}",
+              "android": android_entry,
+              "androidTv": tv_entry,
+              "windows": win_entry,
+          }
+
+          with open("update.json", "w", encoding="utf-8") as out:
+              json.dump(manifest, out, ensure_ascii=False, indent=2)
+              out.write("\n")
+          print("Generated update.json for version:", version_name)
+          EOF
+
+      - name: Commit and push update.json
+        run: |
+          if git diff --quiet update.json; then
+            echo "update.json is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add update.json
+          git commit -m "chore(release): update manifest for ${{ github.event.release.tag_name || github.event.inputs.tag || 'latest' }} [skip ci]"
+          git push

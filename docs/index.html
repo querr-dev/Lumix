@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google-site-verification" content="nNdATkcGF1mRc2xCUoQjoV8T3AoyG4P5wkEigSiGvhI" />
-  <title>Lumix — Современный VPN-клиент Material 3 Expressive (Android, Android TV, Windows)</title>
-  <meta name="description" content="Lumix (app.querr.lumix) — бесплатный open-source VPN-клиент нового поколения в стиле Material 3 Expressive для Android, Android TV и Windows x64. Поддержка sing-box, Xray, VLESS REALITY, Hysteria 2, TUIC, WireGuard." />
-  <meta name="keywords" content="Lumix, Lumix VPN client, Lumix GitHub, querr-dev Lumix, VPN клиент Android, VPN клиент Android TV, VPN клиент Windows, sing-box клиент, Xray клиент, VLESS REALITY, Hysteria 2, Material 3 Expressive" />
+  <title>Lumix — Современный VPN-клиент Material 3 Expressive (Android, Android TV, Windows, macOS, Linux)</title>
+  <meta name="description" content="Lumix (app.querr.lumix) — бесплатный open-source VPN-клиент нового поколения в стиле Material 3 Expressive для Android, Android TV, Windows x64, macOS и Linux (Beta). Поддержка sing-box, Xray, VLESS REALITY, Hysteria 2, TUIC, WireGuard." />
+  <meta name="keywords" content="Lumix, Lumix VPN client, Lumix GitHub, querr-dev Lumix, VPN клиент Android, VPN клиент Android TV, VPN клиент Windows, VPN клиент macOS, VPN клиент Linux, sing-box клиент, Xray клиент, VLESS REALITY, Hysteria 2, Material 3 Expressive" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://querr-dev.github.io/Lumix/" />
 
@@ -14,7 +14,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Lumix" />
   <meta property="og:title" content="Lumix — Modern Material 3 Expressive VPN Client" />
-  <meta property="og:description" content="Open-source VPN client for Android, Android TV & Windows powered by sing-box and Xray. VLESS, Hysteria 2, XHTTP, TUIC, WireGuard." />
+  <meta property="og:description" content="Open-source VPN client for Android, Android TV, Windows, macOS & Linux (Beta) powered by sing-box and Xray. VLESS, Hysteria 2, XHTTP, TUIC, WireGuard." />
   <meta property="og:url" content="https://querr-dev.github.io/Lumix/" />
   <meta property="og:image" content="https://querr-dev.github.io/Lumix/assets/banner.png" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -28,9 +28,9 @@
     "@type": "SoftwareApplication",
     "name": "Lumix",
     "alternateName": "Lumix VPN Client",
-    "operatingSystem": "Android 8.0+, Android TV 7.0+, Windows 10/11 x64",
+    "operatingSystem": "Android 8.0+, Android TV 7.0+, Windows 10/11 x64, macOS 12.0+, Linux",
     "applicationCategory": "NetworkingApplication",
-    "softwareVersion": "1.0.0",
+    "softwareVersion": "1.0.2",
     "license": "https://www.gnu.org/licenses/gpl-3.0.html",
     "url": "https://github.com/querr-dev/Lumix",
     "downloadUrl": "https://github.com/querr-dev/Lumix/releases/latest",
@@ -121,6 +121,20 @@
     }
     .btn strong { font-size: 1.05rem; }
     .btn span { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+    .beta-tag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      vertical-align: middle;
+      background: rgba(210, 159, 182, 0.24);
+      border: 1px solid rgba(210, 159, 182, 0.55);
+      color: #ffd7ea;
+    }
     .gh-link {
       display: inline-block;
       margin-top: 6px;
@@ -185,28 +199,36 @@
       </svg>
 
       <h1>Lumix</h1>
-      <p class="subtitle">Современный, быстрый и минималистичный open-source VPN-клиент в эстетике <strong>Material 3 Expressive</strong> для Android, Android TV и Windows.</p>
+      <p class="subtitle">Современный, быстрый и минималистичный open-source VPN-клиент <strong>v1.0.2</strong> в эстетике <strong>Material 3 Expressive</strong> для Android, Android TV, Windows, macOS и Linux (Beta).</p>
 
       <div class="badges">
         <span class="badge">VLESS REALITY &amp; XHTTP</span>
         <span class="badge">Hysteria 2</span>
         <span class="badge">TUIC &amp; WireGuard</span>
         <span class="badge">sing-box &amp; Xray</span>
-        <span class="badge">GNU GPL v3.0 · Без рекламы</span>
+        <span class="badge">v1.0.2 · GNU GPL v3.0 · Без рекламы</span>
       </div>
 
       <div class="downloads">
-        <a id="btn-android" class="btn" href="https://github.com/querr-dev/Lumix/releases/latest/download/Lumix-1.0.1-release.apk">
+        <a id="btn-android" class="btn" href="https://github.com/querr-dev/Lumix/releases/download/v1.0.2/Lumix-1.0.2-release.apk">
           <strong>Скачать для Android</strong>
           <span>Смартфоны и планшеты (.apk)</span>
         </a>
-        <a id="btn-tv" class="btn" href="https://github.com/querr-dev/Lumix/releases/latest/download/LumixTV-1.0.1-release.apk">
+        <a id="btn-tv" class="btn" href="https://github.com/querr-dev/Lumix/releases/download/v1.0.2/LumixTV-1.0.2-release.apk">
           <strong>Скачать для Android TV</strong>
           <span>Телевизоры и ТВ-приставки (.apk)</span>
         </a>
-        <a class="btn" href="https://github.com/querr-dev/Lumix/releases/latest/download/Lumix-Windows-Setup.exe">
+        <a id="btn-windows" class="btn" href="https://github.com/querr-dev/Lumix/releases/download/v1.0.2/Lumix-Windows-Setup.exe">
           <strong>Скачать для Windows</strong>
           <span>Windows 10 / 11 x64 (.exe)</span>
+        </a>
+        <a id="btn-macos" class="btn" href="https://github.com/querr-dev/Lumix/releases/download/v1.0.2/Lumix-macOS-x64.dmg">
+          <strong>Скачать для macOS</strong>
+          <span>macOS 12.0+ (.dmg)</span>
+        </a>
+        <a id="btn-linux" class="btn" href="https://github.com/querr-dev/Lumix/releases/download/v1.0.2/Lumix-Linux-x64.tar.gz">
+          <strong>Скачать для Linux <em class="beta-tag">Beta</em></strong>
+          <span>Arch / CachyOS · KDE Plasma (.tar.gz)</span>
         </a>
       </div>
 
@@ -223,8 +245,8 @@
         <p>Полная поддержка VLESS (REALITY, TLS, WS, gRPC, XHTTP / SplitHTTP), Hysteria 2 без искусственных лимитов скорости, TUIC, Trojan, VMess, Shadowsocks и WireGuard.</p>
       </article>
       <article class="card">
-        <h2>Три платформы как одно целое</h2>
-        <p>Мгновенная передача подписки на Android TV по QR-коду за 2 секунды без ввода с пульта, ядра sing-box и Xray на Windows (Системный прокси и Wintun TUN) и раздельное туннелирование.</p>
+        <h2>Все платформы как одно целое</h2>
+        <p>Единый дизайн на Android, Android TV, Windows, macOS и Linux (Beta): перенос подписок по QR-коду, единые ссылки lumix://, тест под 4K на TV, Allow LAN на Windows и интеграция с Apple Shortcuts на macOS.</p>
       </article>
     </section>
 
@@ -238,6 +260,9 @@
     .then(data => {
       if (data.android?.url) document.getElementById('btn-android').href = data.android.url;
       if (data.androidTv?.url) document.getElementById('btn-tv').href = data.androidTv.url;
+      if (data.windows?.url) document.getElementById('btn-windows').href = data.windows.url;
+      if (data.macos?.url) document.getElementById('btn-macos').href = data.macos.url;
+      if (data.linux?.url) document.getElementById('btn-linux').href = data.linux.url;
     });
 </script>
 </body>

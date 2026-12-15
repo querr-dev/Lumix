@@ -1,22 +1,32 @@
 {
-  "versionName": "1.0.1",
+  "versionName": "1.0.2",
   "minSupportedVersion": "1.0.0",
-  "publishedAt": "2026-11-28T17:25:00Z",
-  "releasePageUrl": "https://github.com/querr-dev/Lumix/releases/latest",
-  "changelog": "Исправлено отображение панели вкладок на экране «Серверы» и выбор темы на Android TV.",
+  "publishedAt": "2026-12-15T06:10:00Z",
+  "releasePageUrl": "https://github.com/querr-dev/Lumix/releases/tag/v1.0.2",
+  "changelog": "Поддержка macOS (DMG, TUN без пароля, Apple Shortcuts), единые URL-схемы lumix://, перенос подписок по QR-коду, автозапуск и Always-on VPN на Android, Allow LAN на Windows и быстрый тест скорости под 4K на Android TV.",
   "android": {
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.1/Lumix-1.0.1-release.apk",
-    "sha256": "d05958eb2b93c31f04938818056d448f6b55fe463fa280ae0e3627d573dcbd86",
-    "sizeBytes": 91741801
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.2/Lumix-1.0.2-release.apk",
+    "sha256": "",
+    "sizeBytes": 0
   },
   "androidTv": {
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.1/LumixTV-1.0.1-release.apk",
-    "sha256": "fed902ebfdf5fd38269704e014f1143c68c30d605a52e2a498977e7833a04bcf",
-    "sizeBytes": 46244766
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.2/LumixTV-1.0.2-release.apk",
+    "sha256": "",
+    "sizeBytes": 0
   },
   "windows": {
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.1/Lumix-Windows-Setup.exe",
-    "sha256": "d75c18bfc95d78d8426bdd2fc627b3cc9abba4496a6c6d6b656c2c2916825d1b",
-    "sizeBytes": 146127872
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.2/Lumix-Windows-Setup.exe",
+    "sha256": "",
+    "sizeBytes": 0
+  },
+  "macos": {
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.2/Lumix-macOS-x64.dmg",
+    "sha256": "",
+    "sizeBytes": 0
+  },
+  "linux": {
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.2/Lumix-Linux-x64.tar.gz",
+    "sha256": "",
+    "sizeBytes": 0
   }
 }

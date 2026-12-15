@@ -3,6 +3,7 @@ package app.querr.lumix.ui.screens.profiles
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,9 +32,12 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -58,6 +62,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -78,6 +83,9 @@ import app.querr.lumix.ui.screens.dashboard.DashboardViewModel
 import app.querr.lumix.ui.screens.dashboard.ServerProfileUiItem
 import app.querr.lumix.ui.theme.LumixTheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import app.querr.lumix.core.common.LumixDeepLinkParser
+import app.querr.lumix.core.network.QrCodeGenerator
 
 private sealed interface ServersTab {
     val title: String
@@ -129,6 +137,7 @@ fun ServersScreen(
     }
 
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
+    var qrSharePayload by remember { mutableStateOf<Pair<String, String>?>(null) }
     val safeTabIndex = selectedTabIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
     val activeTab = tabs.getOrElse(safeTabIndex) { ServersTab.All }
 
@@ -251,6 +260,24 @@ fun ServersScreen(
                     },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                 )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(
+                        onClick = {
+                            val sub = activeTab.subscription
+                            qrSharePayload = "Подписка «${sub.name}»" to
+                                LumixDeepLinkParser.buildImportUri(sub.url, sub.name)
+                        },
+                    ) {
+                        Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Поделиться QR")
+                    }
+                }
             } else {
                 Spacer(modifier = Modifier.height(6.dp))
             }
@@ -345,11 +372,59 @@ fun ServersScreen(
                             onClick = onClick,
                             onDelete = onDelete,
                             onToggleExclusion = onToggleExclusion,
+                            onShareQr = {
+                                if (item.rawUri.isNotBlank()) {
+                                    qrSharePayload = item.name to
+                                        LumixDeepLinkParser.buildImportUri(item.rawUri, item.name)
+                                }
+                            },
                         )
                     }
                 }
             }
         }
+    }
+
+    val activeQr = qrSharePayload
+    if (activeQr != null) {
+        val qrBitmap = remember(activeQr.second) { QrCodeGenerator.generate(activeQr.second, sizePx = 512) }
+        AlertDialog(
+            onDismissRequest = { qrSharePayload = null },
+            shape = RoundedCornerShape(28.dp),
+            title = { Text(activeQr.first, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            text = {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (qrBitmap != null) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color.White,
+                        ) {
+                            Image(
+                                bitmap = qrBitmap.asImageBitmap(),
+                                contentDescription = "QR-код",
+                                modifier = Modifier
+                                    .padding(12.dp)
+                                    .size(220.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Отсканируйте этот QR-код в Lumix на другом устройстве",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { qrSharePayload = null }) {
+                    Text("Закрыть")
+                }
+            },
+        )
     }
 }
 
@@ -454,6 +529,7 @@ private fun SwipeableServerRow(
     onClick: () -> Unit,
     onDelete: () -> Unit,
     onToggleExclusion: () -> Unit,
+    onShareQr: () -> Unit,
 ) {
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
@@ -515,6 +591,7 @@ private fun SwipeableServerRow(
             isSelected = isSelected,
             onClick = onClick,
             onDelete = onDelete,
+            onShareQr = onShareQr,
         )
     }
 }
@@ -525,6 +602,7 @@ private fun DedicatedServerRow(
     isSelected: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit,
+    onShareQr: () -> Unit,
 ) {
     val containerColor = if (isSelected) {
         MaterialTheme.colorScheme.primaryContainer
@@ -610,6 +688,20 @@ private fun DedicatedServerRow(
         Spacer(modifier = Modifier.width(8.dp))
 
         LatencyBadge(latencyMs = item.latencyMs)
+
+        if (item.rawUri.isNotBlank()) {
+            IconButton(
+                onClick = onShareQr,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.QrCode2,
+                    contentDescription = "Поделиться QR",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        }
 
         if (isSelected) {
             Spacer(modifier = Modifier.width(6.dp))

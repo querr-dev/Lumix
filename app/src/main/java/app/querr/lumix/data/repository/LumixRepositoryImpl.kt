@@ -136,6 +136,10 @@ class LumixRepositoryImpl @Inject constructor(
         settingsDataStore.setConnectOnAppOpen(enabled)
     }
 
+    override suspend fun setAutoConnectOnBoot(enabled: Boolean) {
+        settingsDataStore.setAutoConnectOnBoot(enabled)
+    }
+
     override suspend fun setAutoCheckAppUpdates(enabled: Boolean) {
         settingsDataStore.setAutoCheckAppUpdates(enabled)
     }

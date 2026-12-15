@@ -151,7 +151,11 @@ class LinuxPortVerificationTest {
                 splitTunnelApps = setOf("firefox", "telegram-desktop"),
                 splitTunnelAllowListMode = true,
             )
-            assertTrue(sbJson.contains("\"interface_name\": \"LumixTUN\""))
+            if (DesktopPlatform.isMacOs) {
+                assertFalse(sbJson.contains("\"LumixTUN\""))
+            } else {
+                assertTrue(sbJson.contains("\"interface_name\": \"LumixTUN\""))
+            }
             assertTrue(sbJson.contains("\"firefox\""))
             assertTrue(sbJson.contains("\"telegram-desktop\""))
 

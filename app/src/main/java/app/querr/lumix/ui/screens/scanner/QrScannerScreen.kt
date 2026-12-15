@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.FlashOff
 import androidx.compose.material.icons.rounded.FlashOn
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -86,6 +87,27 @@ fun QrScannerScreen(
         hasCameraPermission = granted
     }
 
+    val galleryPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val inputImage = InputImage.fromFilePath(context, uri)
+                val options = BarcodeScannerOptions.Builder()
+                    .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                    .build()
+                BarcodeScanning.getClient(options)
+                    .process(inputImage)
+                    .addOnSuccessListener { barcodes ->
+                        val raw = barcodes.firstOrNull { !it.rawValue.isNullOrBlank() }?.rawValue?.trim()
+                        if (!raw.isNullOrBlank()) {
+                            onQrScanned(raw)
+                        }
+                    }
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         if (!hasCameraPermission) {
             permissionLauncher.launch(Manifest.permission.CAMERA)
@@ -111,6 +133,13 @@ fun QrScannerScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { galleryPickerLauncher.launch("image/*") }) {
+                        Icon(
+                            imageVector = Icons.Rounded.PhotoLibrary,
+                            contentDescription = "Выбрать из галереи",
+                            tint = Color.White,
+                        )
+                    }
                     if (hasCameraPermission) {
                         IconButton(
                             onClick = {

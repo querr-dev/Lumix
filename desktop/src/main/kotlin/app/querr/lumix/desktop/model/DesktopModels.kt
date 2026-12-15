@@ -82,20 +82,31 @@ enum class DesktopPingType(val title: String) {
 }
 
 @Serializable
-enum class DesktopTunnelMode(val title: String, private val winSubtitle: String, private val linuxSubtitle: String) {
+enum class DesktopTunnelMode(
+    val title: String,
+    private val winSubtitle: String,
+    private val linuxSubtitle: String,
+    private val macSubtitle: String,
+) {
     SYSTEM_PROXY(
         title = "Системный прокси",
         winSubtitle = "Настройка системного прокси Windows (127.0.0.1:2080), без виртуального адаптера",
         linuxSubtitle = "Настройка системного прокси KDE / Linux (127.0.0.1:2080), без виртуального адаптера",
+        macSubtitle = "Настройка системного прокси macOS (127.0.0.1:2080), без виртуального адаптера",
     ),
     TUN(
         title = "TUN-интерфейс",
         winSubtitle = "Системный виртуальный сетевой адаптер Wintun (весь TCP/UDP/QUIC трафик)",
         linuxSubtitle = "Системный виртуальный интерфейс /dev/net/tun (весь TCP/UDP/QUIC трафик)",
+        macSubtitle = "Системный виртуальный интерфейс utun (весь TCP/UDP/QUIC трафик)",
     );
 
     val subtitle: String
-        get() = if (DesktopPlatform.isLinux) linuxSubtitle else winSubtitle
+        get() = when {
+            DesktopPlatform.isMacOs -> macSubtitle
+            DesktopPlatform.isLinux -> linuxSubtitle
+            else -> winSubtitle
+        }
 }
 
 sealed interface DesktopVpnState {
@@ -288,6 +299,8 @@ data class DesktopSettings(
     val globalWallpaperPath: String? = null,
     val globalWallpaperAlpha: Float = 0.22f,
     val mixedPort: Int = 2080,
+    // Windows-only LAN proxy sharing (off by default)
+    val allowLan: Boolean = false,
     // HWID & Device Info
     val deviceHwid: String? = null,
     val sendDeviceInfo: Boolean = true,

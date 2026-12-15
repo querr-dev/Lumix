@@ -152,7 +152,7 @@ class DesktopSingBoxEngine(
      * Used so pings bypass any active `LumixTUN` instead of hitting local `1 ms` TUN SYN-ACK.
      */
     fun findPhysicalLanIpv4(): String? = runCatching {
-        val virtualNameTokens = listOf("lumix", "wintun", "radmin", "hyper-v", "vethernet", "wsl", "vmware", "vbox", "loopback", "tap", "tun", "tailscale", "zerotier")
+        val virtualNameTokens = listOf("lumix", "wintun", "radmin", "hyper-v", "vethernet", "wsl", "vmware", "vbox", "loopback", "tap", "tun", "utun", "awdl", "llw", "bridge", "gif", "stf", "tailscale", "zerotier")
         val candidates = mutableListOf<Pair<Int, String>>()
         val interfaces = NetworkInterface.getNetworkInterfaces() ?: return@runCatching null
         for (nif in interfaces) {
@@ -164,7 +164,7 @@ class DesktopSingBoxEngine(
                 val ip = addr.hostAddress ?: continue
                 if (ip.startsWith("172.19.") || ip.startsWith("26.") || ip.startsWith("198.18.")) continue
                 val priority = when {
-                    "ethernet" in disp || "wi-fi" in disp || "wlan" in disp || "rndis" in disp -> 1
+                    "ethernet" in disp || "wi-fi" in disp || "wlan" in disp || "rndis" in disp || nif.name == "en0" || nif.name == "en1" -> 1
                     else -> 2
                 }
                 candidates += priority to ip
@@ -222,6 +222,7 @@ class DesktopSingBoxEngine(
         mixedPort: Int,
         splitTunnelApps: Set<String> = emptySet(),
         splitTunnelAllowListMode: Boolean = true,
+        allowLan: Boolean = false,
         onUnexpectedExit: (String) -> Unit,
     ): Result<Unit> {
         val result = runCatching {
@@ -276,6 +277,7 @@ class DesktopSingBoxEngine(
                     chosenPort = chosenPort,
                     splitTunnelApps = splitTunnelApps,
                     splitTunnelAllowListMode = splitTunnelAllowListMode,
+                    allowLan = allowLan,
                     onUnexpectedExit = onUnexpectedExit,
                 )
             } else {
@@ -300,6 +302,7 @@ class DesktopSingBoxEngine(
                     chosenPort = chosenPort,
                     splitTunnelApps = splitTunnelApps,
                     splitTunnelAllowListMode = splitTunnelAllowListMode,
+                    allowLan = allowLan,
                     onUnexpectedExit = onUnexpectedExit,
                 )
             }
@@ -354,6 +357,7 @@ class DesktopSingBoxEngine(
         chosenPort: Int,
         splitTunnelApps: Set<String>,
         splitTunnelAllowListMode: Boolean,
+        allowLan: Boolean,
         onUnexpectedExit: (String) -> Unit,
     ) {
         val hasTunPrivs = DesktopPlatform.hasTunCapability(binary)
@@ -368,6 +372,7 @@ class DesktopSingBoxEngine(
             mixedPort = chosenPort,
             splitTunnelApps = splitTunnelApps,
             splitTunnelAllowListMode = splitTunnelAllowListMode,
+            allowLan = allowLan,
             logFilePath = if (needElevationForTun) logFile.absolutePath else null,
         )
         configFile.writeText(configJson, StandardCharsets.UTF_8)
@@ -397,6 +402,8 @@ class DesktopSingBoxEngine(
             )
             directProcess = proc
             launchedPid = proc.pid()
+        } else if (DesktopPlatform.isMacOs) {
+            launchSingBoxViaOsascript(binary, assetDir, configFile, pidFile, logFile, chosenPort)
         } else if (DesktopPlatform.isLinux) {
             launchSingBoxViaPkexec(binary, assetDir, configFile, pidFile, logFile, chosenPort)
         } else {
@@ -447,6 +454,7 @@ class DesktopSingBoxEngine(
         chosenPort: Int,
         splitTunnelApps: Set<String>,
         splitTunnelAllowListMode: Boolean,
+        allowLan: Boolean,
         onUnexpectedExit: (String) -> Unit,
     ) {
         val xrayHttpPort = chosenPort
@@ -457,6 +465,7 @@ class DesktopSingBoxEngine(
             routingMode = routingMode,
             httpPort = xrayHttpPort,
             socksPort = xraySocksPort,
+            allowLan = allowLan,
         )
         xrayConfigFile.writeText(xrayJson, StandardCharsets.UTF_8)
 
@@ -502,9 +511,10 @@ class DesktopSingBoxEngine(
         }
         appendLog("Туннель Xray активен · отклик ${rttMs} мс")
 
-        // 3. In TUN mode, start sing-box LumixTUN -> Xray SOCKS5 bridge; in SYSTEM_PROXY mode, set OS proxy
+        // 3. In TUN mode, start sing-box TUN -> Xray SOCKS5 bridge; in SYSTEM_PROXY mode, set OS proxy
         if (tunnelMode == DesktopTunnelMode.TUN && singBoxBinary != null) {
-            if (!DesktopPlatform.hasTunCapability(singBoxBinary)) {
+            val hasTunPrivs = DesktopPlatform.hasTunCapability(singBoxBinary)
+            if (!hasTunPrivs && !DesktopPlatform.isMacOs) {
                 val hint = if (DesktopPlatform.isLinux) {
                     "Для TUN-режима выдайте права: sudo setcap cap_net_admin,cap_net_bind_service=+ep ${singBoxBinary.absolutePath} или выберите «Системный прокси»"
                 } else {
@@ -523,40 +533,44 @@ class DesktopSingBoxEngine(
             bridgeCfgFile.writeText(bridgeJson, StandardCharsets.UTF_8)
             runSingBoxCheckOrThrow(singBoxBinary, assetDir, bridgeCfgFile)
 
-            appendLog("Поднятие TUN-интерфейса LumixTUN (мост sing-box -> Xray)…")
-            val pb = ProcessBuilder(
-                singBoxBinary.absolutePath,
-                "--disable-color",
-                "run",
-                "-D",
-                appDataDir.absolutePath,
-                "-c",
-                bridgeCfgFile.absolutePath,
-            )
-                .directory(assetDir)
-                .redirectErrorStream(true)
-            val bProc = pb.start()
-            bridgeProcess = bProc
-            launchedBridgePid = bProc.pid()
-            runCatching { bridgePidFile.writeText(bProc.pid().toString(), StandardCharsets.US_ASCII) }
+            appendLog("Поднятие TUN-интерфейса (мост sing-box -> Xray)…")
+            if (!hasTunPrivs && DesktopPlatform.isMacOs) {
+                launchBridgeViaOsascript(singBoxBinary, assetDir, bridgeCfgFile, bridgePidFile, logFile)
+            } else {
+                val pb = ProcessBuilder(
+                    singBoxBinary.absolutePath,
+                    "--disable-color",
+                    "run",
+                    "-D",
+                    appDataDir.absolutePath,
+                    "-c",
+                    bridgeCfgFile.absolutePath,
+                )
+                    .directory(assetDir)
+                    .redirectErrorStream(true)
+                val bProc = pb.start()
+                bridgeProcess = bProc
+                launchedBridgePid = bProc.pid()
+                runCatching { bridgePidFile.writeText(bProc.pid().toString(), StandardCharsets.US_ASCII) }
 
-            bridgeReaderJob?.cancel()
-            bridgeReaderJob = scope.launch {
-                runCatching {
-                    bProc.inputStream.bufferedReader(StandardCharsets.UTF_8).useLines { lines ->
-                        lines.forEach { raw ->
-                            val clean = stripAnsi(raw)
-                            if (clean.isNotEmpty()) {
-                                appendLog(clean)
-                                runCatching { logFile.appendText("$clean\n", StandardCharsets.UTF_8) }
+                bridgeReaderJob?.cancel()
+                bridgeReaderJob = scope.launch {
+                    runCatching {
+                        bProc.inputStream.bufferedReader(StandardCharsets.UTF_8).useLines { lines ->
+                            lines.forEach { raw ->
+                                val clean = stripAnsi(raw)
+                                if (clean.isNotEmpty()) {
+                                    appendLog(clean)
+                                    runCatching { logFile.appendText("$clean\n", StandardCharsets.UTF_8) }
+                                }
                             }
                         }
                     }
                 }
-            }
-            Thread.sleep(500)
-            if (!bProc.isAlive) {
-                error("Не удалось поднять TUN-интерфейс LumixTUN (код ${bProc.exitValue()})")
+                Thread.sleep(500)
+                if (!bProc.isAlive) {
+                    error("Не удалось поднять TUN-интерфейс (код ${bProc.exitValue()})")
+                }
             }
             if (proxyConfiguredByUs) {
                 DesktopPlatform.setSystemProxy(enabled = false, port = xrayHttpPort)
@@ -659,6 +673,151 @@ class DesktopSingBoxEngine(
             }
         }
         error(lastFailureDetail.ifBlank { "Не удалось запустить $label" })
+    }
+
+    private fun shellSingleQuote(value: String): String = "'${value.replace("'", "'\"'\"'")}'"
+
+    private fun escapeForAppleScript(value: String): String =
+        value.replace("\\", "\\\\").replace("\"", "\\\"")
+
+    private fun launchSingBoxViaOsascript(
+        binary: File,
+        assetDir: File,
+        configFile: File,
+        pidFile: File,
+        logFile: File,
+        chosenPort: Int,
+    ) {
+        runCatching { pidFile.delete() }
+        // One-time setup of passwordless helper so all future TUN connections require zero password prompts
+        if (!DesktopPlatform.hasMacOsTunHelper()) {
+            appendLog("Одноразовая настройка помощника TUN macOS (пароль больше не понадобится)…")
+            DesktopPlatform.installMacOsTunHelper(appDataDir).onFailure { err ->
+                appendLog("Не удалось установить помощник TUN (${err.message}); fallback на разовый запрос пароля…")
+            }
+        }
+
+        if (DesktopPlatform.hasMacOsTunHelper()) {
+            appendLog("Запуск ядра sing-box (TUN, без пароля)…")
+            val proc = ProcessBuilder(
+                "/usr/bin/sudo", "-n", DesktopPlatform.MACOS_TUN_HELPER_PATH,
+                "start",
+                binary.absolutePath,
+                assetDir.absolutePath,
+                appDataDir.absolutePath,
+                configFile.absolutePath,
+                pidFile.absolutePath,
+                logFile.absolutePath,
+            ).redirectErrorStream(true).start()
+            val out = proc.inputStream.bufferedReader(StandardCharsets.UTF_8).readText()
+            if (proc.waitFor() != 0) {
+                appendLog("Ошибка помощника TUN: ${out.trim()}")
+                error(out.trim().ifBlank { "Не удалось запустить sing-box через помощник TUN" })
+            }
+        } else {
+            appendLog("Запрос прав администратора macOS для TUN-режима sing-box…")
+            val shellCmd = buildString {
+                append("cd ").append(shellSingleQuote(assetDir.absolutePath)).append(" && ")
+                append("trap '' HUP; ")
+                append(shellSingleQuote(binary.absolutePath))
+                append(" --disable-color run -D ").append(shellSingleQuote(appDataDir.absolutePath))
+                append(" -c ").append(shellSingleQuote(configFile.absolutePath))
+                append(" >> ").append(shellSingleQuote(logFile.absolutePath))
+                append(" 2>&1 </dev/null & echo \$! > ").append(shellSingleQuote(pidFile.absolutePath))
+                append("; chmod 666 ").append(shellSingleQuote(pidFile.absolutePath))
+                append(" ").append(shellSingleQuote(logFile.absolutePath)).append(" 2>/dev/null || true")
+            }
+            val appleScript = "do shell script \"${escapeForAppleScript(shellCmd)}\" with administrator privileges"
+            val elevateProc = ProcessBuilder("osascript", "-e", appleScript)
+                .redirectErrorStream(true)
+                .start()
+            val elevateOut = elevateProc.inputStream.bufferedReader(StandardCharsets.UTF_8).readText()
+            if (elevateProc.waitFor() != 0) {
+                appendLog("Авторизация macOS отменена или ошибка запуска: ${elevateOut.trim()}")
+                error("Для режима TUN требуются права администратора macOS (подтвердите запрос или выберите «Системный прокси»)")
+            }
+        }
+        launchedPid = runCatching { pidFile.readText(StandardCharsets.US_ASCII).trim().toLongOrNull() }.getOrNull()
+
+        var started = false
+        repeat(30) {
+            if (isLocalPortListening(chosenPort)) {
+                started = true
+                return@repeat
+            }
+            if (launchedPid != null && !isPidRunning(launchedPid!!)) {
+                return@repeat
+            }
+            Thread.sleep(200)
+        }
+        if (!started) {
+            val logContent = runCatching { logFile.readText(StandardCharsets.UTF_8) }.getOrDefault("")
+            error(extractRealErrorMessage(logContent, fallback = "sing-box не запустился в режиме TUN"))
+        }
+    }
+
+    private fun launchBridgeViaOsascript(
+        singBoxBinary: File,
+        assetDir: File,
+        bridgeCfgFile: File,
+        bridgePidFile: File,
+        logFile: File,
+    ) {
+        runCatching { bridgePidFile.delete() }
+        if (!DesktopPlatform.hasMacOsTunHelper()) {
+            appendLog("Одноразовая настройка помощника TUN macOS (пароль больше не понадобится)…")
+            DesktopPlatform.installMacOsTunHelper(appDataDir).onFailure { err ->
+                appendLog("Не удалось установить помощник TUN (${err.message}); fallback на разовый запрос пароля…")
+            }
+        }
+
+        if (DesktopPlatform.hasMacOsTunHelper()) {
+            appendLog("Запуск TUN-моста sing-box -> Xray (без пароля)…")
+            val proc = ProcessBuilder(
+                "/usr/bin/sudo", "-n", DesktopPlatform.MACOS_TUN_HELPER_PATH,
+                "start",
+                singBoxBinary.absolutePath,
+                assetDir.absolutePath,
+                appDataDir.absolutePath,
+                bridgeCfgFile.absolutePath,
+                bridgePidFile.absolutePath,
+                logFile.absolutePath,
+            ).redirectErrorStream(true).start()
+            val out = proc.inputStream.bufferedReader(StandardCharsets.UTF_8).readText()
+            if (proc.waitFor() != 0) {
+                appendLog("Ошибка помощника TUN-моста: ${out.trim()}")
+                error(out.trim().ifBlank { "Не удалось поднять TUN-интерфейс" })
+            }
+        } else {
+            appendLog("Запрос прав администратора macOS для TUN-моста sing-box -> Xray…")
+            val shellCmd = buildString {
+                append("cd ").append(shellSingleQuote(assetDir.absolutePath)).append(" && ")
+                append("trap '' HUP; ")
+                append(shellSingleQuote(singBoxBinary.absolutePath))
+                append(" --disable-color run -D ").append(shellSingleQuote(appDataDir.absolutePath))
+                append(" -c ").append(shellSingleQuote(bridgeCfgFile.absolutePath))
+                append(" >> ").append(shellSingleQuote(logFile.absolutePath))
+                append(" 2>&1 </dev/null & echo \$! > ").append(shellSingleQuote(bridgePidFile.absolutePath))
+                append("; chmod 666 ").append(shellSingleQuote(bridgePidFile.absolutePath))
+                append(" ").append(shellSingleQuote(logFile.absolutePath)).append(" 2>/dev/null || true")
+            }
+            val appleScript = "do shell script \"${escapeForAppleScript(shellCmd)}\" with administrator privileges"
+            val elevateProc = ProcessBuilder("osascript", "-e", appleScript)
+                .redirectErrorStream(true)
+                .start()
+            val elevateOut = elevateProc.inputStream.bufferedReader(StandardCharsets.UTF_8).readText()
+            if (elevateProc.waitFor() != 0) {
+                appendLog("Авторизация macOS отменена: ${elevateOut.trim()}")
+                error("Для режима TUN требуются права администратора macOS (подтвердите запрос или выберите «Системный прокси»)")
+            }
+        }
+        launchedBridgePid = runCatching { bridgePidFile.readText(StandardCharsets.US_ASCII).trim().toLongOrNull() }.getOrNull()
+        Thread.sleep(500)
+        val pid = launchedBridgePid
+        if (pid == null || !isPidRunning(pid)) {
+            val logContent = runCatching { logFile.readText(StandardCharsets.UTF_8) }.getOrDefault("")
+            error(extractRealErrorMessage(logContent, fallback = "Не удалось поднять TUN-интерфейс"))
+        }
     }
 
     private fun launchSingBoxViaPkexec(
@@ -1115,13 +1274,14 @@ class DesktopSingBoxEngine(
         mixedPort: Int = 2080,
         splitTunnelApps: Set<String> = emptySet(),
         splitTunnelAllowListMode: Boolean = true,
+        allowLan: Boolean = false,
         logFilePath: String? = null,
     ): String {
         val hydrated = DesktopProxyParser.ensureHydrated(profile)
         val proto = hydrated.protocol.lowercase()
         val isWireGuard = proto == "wireguard" || proto == "wg"
         val normalizedSplitApps = splitTunnelApps
-            .map { it.trim().lowercase() }
+            .map { if (DesktopPlatform.isWindows) it.trim().lowercase() else it.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
         val perAppAllowListActive = routingMode == DesktopRoutingMode.PER_APP &&
@@ -1188,7 +1348,10 @@ class DesktopSingBoxEngine(
                         buildJsonObject {
                             put("type", "tun")
                             put("tag", "tun-in")
-                            put("interface_name", "LumixTUN")
+                            // macOS Darwin requires utun[0-9]+; omitting lets sing-box auto-allocate utunX
+                            if (!DesktopPlatform.isMacOs) {
+                                put("interface_name", "LumixTUN")
+                            }
                             putJsonArray("address") {
                                 add("172.19.0.1/30")
                             }
@@ -1204,7 +1367,7 @@ class DesktopSingBoxEngine(
                     buildJsonObject {
                         put("type", "mixed")
                         put("tag", "mixed-in")
-                        put("listen", "127.0.0.1")
+                        put("listen", if (allowLan && DesktopPlatform.isWindows) "0.0.0.0" else "127.0.0.1")
                         put("listen_port", mixedPort)
                     },
                 )
@@ -1360,7 +1523,9 @@ class DesktopSingBoxEngine(
                     buildJsonObject {
                         put("type", "tun")
                         put("tag", "tun-in")
-                        put("interface_name", "LumixTUN")
+                        if (!DesktopPlatform.isMacOs) {
+                            put("interface_name", "LumixTUN")
+                        }
                         putJsonArray("address") { add("172.19.0.1/30") }
                         put("mtu", 1400)
                         put("auto_route", true)
@@ -1727,6 +1892,7 @@ class DesktopSingBoxEngine(
         routingMode: DesktopRoutingMode,
         httpPort: Int,
         socksPort: Int = httpPort + 1,
+        allowLan: Boolean = false,
     ): String {
         val hydrated = DesktopProxyParser.ensureHydrated(profile)
         val proxyOutbound = buildXrayOutbound(hydrated)
@@ -1782,10 +1948,11 @@ class DesktopSingBoxEngine(
             put(
                 "inbounds",
                 buildJsonArray {
+                    val listenHost = if (allowLan && DesktopPlatform.isWindows) "0.0.0.0" else "127.0.0.1"
                     add(
                         buildJsonObject {
                             put("tag", "http-in")
-                            put("listen", "127.0.0.1")
+                            put("listen", listenHost)
                             put("port", httpPort)
                             put("protocol", "http")
                             put(
@@ -1804,7 +1971,7 @@ class DesktopSingBoxEngine(
                     add(
                         buildJsonObject {
                             put("tag", "socks-in")
-                            put("listen", "127.0.0.1")
+                            put("listen", listenHost)
                             put("port", socksPort)
                             put("protocol", "socks")
                             put("settings", buildJsonObject { put("udp", true) })

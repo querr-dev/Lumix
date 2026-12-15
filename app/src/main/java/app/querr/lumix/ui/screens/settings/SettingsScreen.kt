@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -281,6 +282,61 @@ fun SettingsScreen(
                     checked = settings.autoSelectFastest,
                     onCheckedChange = viewModel::setAutoSelectFastest,
                 )
+            }
+
+            // 1.5. Boot autostart & Always-on VPN (opt-in, off by default)
+            SettingsSectionCard(title = "Автозапуск и Always-on VPN") {
+                SettingsSwitchRow(
+                    title = "Автозапуск при загрузке",
+                    subtitle = "Автоматически подключать VPN после перезагрузки устройства (выкл. по умолчанию)",
+                    checked = settings.autoConnectOnBoot,
+                    onCheckedChange = viewModel::setAutoConnectOnBoot,
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable {
+                            runCatching {
+                                val intent = Intent(Settings.ACTION_VPN_SETTINGS).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            }.onFailure {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Не удалось открыть системные настройки VPN")
+                                }
+                            }
+                        }
+                        .padding(vertical = 8.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Постоянный VPN (Always-on)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Откройте системные настройки VPN, нажмите на шестерёнку рядом с Lumix и включите «Постоянная VPN»",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = "Открыть настройки VPN",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
 
             // 2. Subscription settings section

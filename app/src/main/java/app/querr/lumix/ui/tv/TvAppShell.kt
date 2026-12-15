@@ -70,8 +70,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -642,6 +645,142 @@ private fun TvHomeContent(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         )
+                    }
+                }
+            }
+        }
+
+        // Fast 4K Streaming & YouTube Test Card (D-pad focusable)
+        TvStreamingTestCard()
+    }
+}
+
+@Composable
+private fun TvStreamingTestCard() {
+    val scope = rememberCoroutineScope()
+    var isTesting by remember { mutableStateOf(false) }
+    var testResult by remember { mutableStateOf<TvStreamingTestResult?>(null) }
+
+    TvFocusableCard(
+        onClick = {
+            if (!isTesting) {
+                isTesting = true
+                scope.launch {
+                    testResult = TvSpeedTestEngine.runStreamingTest()
+                    isTesting = false
+                }
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        cornerRadius = 22.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isTesting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(28.dp),
+                            strokeWidth = 3.dp,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Speed,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(30.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            text = if (isTesting) "Проверка под стриминг…" else "Проверить под стриминг",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = if (isTesting) {
+                                "Замер скорости скачивания (~3 сек) и доступности YouTube…"
+                            } else {
+                                "Быстрый тест скорости под 4K HDR и проверка YouTube через VPN"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            val result = testResult
+            if (result != null && !isTesting) {
+                val verdictColor = when (result.verdict) {
+                    StreamingVerdict.UHD_HDR -> Color(0xFF4CE0A8)
+                    StreamingVerdict.UHD_4K -> MaterialTheme.colorScheme.primary
+                    StreamingVerdict.FULL_HD -> Color(0xFFFFC107)
+                    StreamingVerdict.WEAK -> MaterialTheme.colorScheme.error
+                }
+                val ytColor = if (result.youtubeAvailable) Color(0xFF4CE0A8) else MaterialTheme.colorScheme.error
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                        ) {
+                            Text(
+                                text = String.format(Locale.US, "%.1f Мбит/с", result.downloadMbps),
+                                style = MaterialTheme.typography.headlineSmall.tabular(),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = result.verdict.label,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = verdictColor,
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                        ) {
+                            Text(
+                                text = "YouTube",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = if (result.youtubeAvailable) {
+                                    "Доступен · ${result.youtubePingMs ?: "—"} мс"
+                                } else {
+                                    "Недоступен"
+                                },
+                                style = MaterialTheme.typography.titleMedium.tabular(),
+                                fontWeight = FontWeight.SemiBold,
+                                color = ytColor,
+                            )
+                        }
                     }
                 }
             }

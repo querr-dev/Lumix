@@ -438,9 +438,9 @@ class DesktopRepository(
     ): Pair<DesktopSubscription, List<DesktopServerProfile>> {
         val settings = _state.value.settings
         val hwid = getOrCreateDeviceHwid()
-        val osName = DesktopPlatform.osDisplayName
-        val osVersion = System.getProperty("os.version") ?: "1.0"
-        val hostModel = DesktopPlatform.getHostDisplayName()
+        val osName = DesktopPlatform.sanitizeHttpHeaderValue(DesktopPlatform.osDisplayName) ?: "Desktop"
+        val osVersion = DesktopPlatform.sanitizeHttpHeaderValue(System.getProperty("os.version") ?: "1.0") ?: "1.0"
+        val hostModel = DesktopPlatform.sanitizeHttpHeaderValue(DesktopPlatform.getHostDisplayName()) ?: "Desktop"
         val primaryUa = if (settings.sendDeviceInfo) {
             "Lumix/$LUMIX_DESKTOP_VERSION ($osName $osVersion; $hostModel) v2rayNG/1.9.16"
         } else {

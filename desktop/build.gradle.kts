@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "app.querr.lumix"
-version = "1.0.1"
+version = "1.0.2"
 
 kotlin {
     jvmToolchain(21)
@@ -22,6 +22,8 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.zxing.core)
+    implementation(libs.zxing.javase)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
@@ -37,15 +39,15 @@ compose.desktop {
         )
 
         nativeDistributions {
-            targetFormats(
-                TargetFormat.Exe,
-                TargetFormat.Msi,
-                TargetFormat.AppImage,
-                TargetFormat.Deb,
-            )
+            val hostOs = System.getProperty("os.name").orEmpty().lowercase()
+            when {
+                hostOs.contains("mac") || hostOs.contains("darwin") -> targetFormats(TargetFormat.Dmg)
+                hostOs.contains("linux") -> targetFormats(TargetFormat.AppImage, TargetFormat.Deb)
+                else -> targetFormats(TargetFormat.Exe, TargetFormat.Msi)
+            }
             packageName = "Lumix"
-            packageVersion = "1.0.1"
-            description = "Lumix VPN Client for Windows & Linux"
+            packageVersion = "1.0.2"
+            description = "Lumix VPN Client for Windows, Linux & macOS"
             vendor = "Querr"
             copyright = "© 2026 Querr"
 
@@ -75,6 +77,35 @@ compose.desktop {
                 shortcut = true
                 rpmLicenseType = "GPL-3.0-only"
                 debMaintainer = "querr-dev"
+            }
+
+            macOS {
+                bundleID = "app.querr.lumix"
+                packageName = "Lumix"
+                dockName = "Lumix"
+                iconFile.set(project.file("src/main/resources/lumix.icns"))
+                appCategory = "public.app-category.utilities"
+                infoPlist {
+                    extraKeysRawXml = """
+                        <key>LSMinimumSystemVersion</key>
+                        <string>12.0</string>
+                        <key>NSHighResolutionCapable</key>
+                        <true/>
+                        <key>CFBundleURLTypes</key>
+                        <array>
+                            <dict>
+                                <key>CFBundleTypeRole</key>
+                                <string>Editor</string>
+                                <key>CFBundleURLName</key>
+                                <string>app.querr.lumix.url</string>
+                                <key>CFBundleURLSchemes</key>
+                                <array>
+                                    <string>lumix</string>
+                                </array>
+                            </dict>
+                        </array>
+                    """.trimIndent()
+                }
             }
         }
     }

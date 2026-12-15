@@ -284,6 +284,10 @@ class SettingsDataStore @Inject constructor(
         context.lumixDataStore.edit { prefs -> prefs[Keys.CONNECT_ON_APP_OPEN] = enabled }
     }
 
+    suspend fun setAutoConnectOnBoot(enabled: Boolean) {
+        context.lumixDataStore.edit { prefs -> prefs[Keys.AUTO_CONNECT_ON_BOOT] = enabled }
+    }
+
     suspend fun setSubRequestTimeoutSeconds(seconds: Int) {
         context.lumixDataStore.edit { prefs ->
             prefs[Keys.SUB_REQUEST_TIMEOUT_SECONDS] = seconds.coerceIn(5, 15)

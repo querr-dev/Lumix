@@ -113,6 +113,7 @@ class MainActivity : ComponentActivity() {
         val data = intent?.dataString?.trim() ?: return null
         val lower = data.lowercase()
         return if (
+            lower.startsWith("lumix://") ||
             lower.startsWith("vless://") ||
             lower.startsWith("vmess://") ||
             lower.startsWith("trojan://") ||

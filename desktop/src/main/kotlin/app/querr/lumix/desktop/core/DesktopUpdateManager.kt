@@ -23,7 +23,7 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 
-const val LUMIX_DESKTOP_VERSION = "1.0.1"
+const val LUMIX_DESKTOP_VERSION = "1.0.2"
 private const val DESKTOP_UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/querr-dev/Lumix/main/update.json"
 private const val DESKTOP_UPDATE_MANIFEST_FALLBACK_URL = "https://raw.githubusercontent.com/querr-dev/Lumix/master/update.json"
 
@@ -43,6 +43,7 @@ data class DesktopUpdateManifestDto(
     val changelog: String = "",
     val windows: DesktopUpdatePlatformAsset? = null,
     val linux: DesktopUpdatePlatformAsset? = null,
+    val macos: DesktopUpdatePlatformAsset? = null,
 )
 
 data class DesktopAvailableUpdate(
@@ -149,7 +150,11 @@ class DesktopUpdateManager(
                         return@fold
                     }
 
-                    val platformAsset = if (DesktopPlatform.isLinux) manifest.linux else manifest.windows
+                    val platformAsset = when {
+                        DesktopPlatform.isMacOs -> manifest.macos
+                        DesktopPlatform.isLinux -> manifest.linux
+                        else -> manifest.windows
+                    }
                     val url = platformAsset?.url?.takeIf { it.isNotBlank() }
                     if (url == null) {
                         _state.value = DesktopAppUpdateState.Idle
@@ -221,11 +226,16 @@ class DesktopUpdateManager(
 
             val downloadResult = runCatching {
                 val updatesDir = File(appDataDir, "updates").apply { mkdirs() }
-                val fileName = if (DesktopPlatform.isLinux) {
-                    val urlName = update.downloadUrl.substringAfterLast('/').substringBefore('?').takeIf { it.isNotBlank() }
-                    urlName ?: "Lumix-Linux-${update.latestVersion}.AppImage"
-                } else {
-                    "Lumix-Windows-Setup-${update.latestVersion}.exe"
+                val fileName = when {
+                    DesktopPlatform.isMacOs -> {
+                        val urlName = update.downloadUrl.substringAfterLast('/').substringBefore('?').takeIf { it.isNotBlank() }
+                        urlName ?: "Lumix-macOS-${update.latestVersion}.dmg"
+                    }
+                    DesktopPlatform.isLinux -> {
+                        val urlName = update.downloadUrl.substringAfterLast('/').substringBefore('?').takeIf { it.isNotBlank() }
+                        urlName ?: "Lumix-Linux-${update.latestVersion}.AppImage"
+                    }
+                    else -> "Lumix-Windows-Setup-${update.latestVersion}.exe"
                 }
                 val targetFile = File(updatesDir, fileName)
                 updatesDir.listFiles()?.forEach { old ->
@@ -277,7 +287,12 @@ class DesktopUpdateManager(
                         error("Скачивание отменено")
                     }
 
-                    if (DesktopPlatform.isLinux) {
+                    if (DesktopPlatform.isMacOs) {
+                        if (targetFile.length() < 4096L || !hasMacOsPackageMagic(targetFile)) {
+                            targetFile.delete()
+                            error("Скачанный файл не является корректным пакетом macOS (.dmg / .pkg / .zip)")
+                        }
+                    } else if (DesktopPlatform.isLinux) {
                         if (targetFile.length() < 4096L || !hasLinuxPackageMagic(targetFile)) {
                             targetFile.delete()
                             error("Скачанный файл не является корректным пакетом Linux (AppImage / tar.gz)")
@@ -307,7 +322,11 @@ class DesktopUpdateManager(
                     _state.value = DesktopAppUpdateState.Installing(update)
                     runCatching {
                         onStopEngineBeforeInstall()
-                        if (DesktopPlatform.isLinux) {
+                        if (DesktopPlatform.isMacOs) {
+                            ProcessBuilder("open", downloadedPkg.absolutePath).start()
+                            _state.value = DesktopAppUpdateState.Idle
+                            onMessage("Открыт образ обновления: ${downloadedPkg.name}")
+                        } else if (DesktopPlatform.isLinux) {
                             if (downloadedPkg.name.endsWith(".AppImage", ignoreCase = true)) {
                                 ProcessBuilder(downloadedPkg.absolutePath).start()
                                 exitProcess(0)
@@ -349,6 +368,28 @@ class DesktopUpdateManager(
             val b0 = raf.read()
             val b1 = raf.read()
             b0 == 'M'.code && b1 == 'Z'.code
+        }
+    }.getOrDefault(false)
+
+    private fun hasMacOsPackageMagic(file: File): Boolean = runCatching {
+        val len = file.length()
+        if (len < 512L) return@runCatching false
+        RandomAccessFile(file, "r").use { raf ->
+            val b0 = raf.read()
+            val b1 = raf.read()
+            val b2 = raf.read()
+            val b3 = raf.read()
+            val isZip = b0 == 'P'.code && b1 == 'K'.code && b2 == 0x03 && b3 == 0x04
+            val isXarPkg = b0 == 'x'.code && b1 == 'a'.code && b2 == 'r'.code && b3 == '!'.code
+            val isGzip = b0 == 0x1F && b1 == 0x8B
+            // UDIF .dmg trailer has 'koly' signature at (length - 512)
+            raf.seek(len - 512L)
+            val k0 = raf.read()
+            val k1 = raf.read()
+            val k2 = raf.read()
+            val k3 = raf.read()
+            val isDmg = k0 == 'k'.code && k1 == 'o'.code && k2 == 'l'.code && k3 == 'y'.code
+            isDmg || isXarPkg || isZip || isGzip
         }
     }.getOrDefault(false)
 

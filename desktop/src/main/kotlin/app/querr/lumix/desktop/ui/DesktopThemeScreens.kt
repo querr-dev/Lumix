@@ -609,7 +609,7 @@ fun DesktopThemeEditorScreen(
 
                     EditorSwitchRow(
                         title = "Динамические цвета (Monet)",
-                        subtitle = "Брать палитру из системного акцента Windows",
+                        subtitle = "Брать палитру из системного акцента ${DesktopPlatform.osDisplayName}",
                         checked = isDynamic,
                         onCheckedChange = { isDynamic = it },
                     )

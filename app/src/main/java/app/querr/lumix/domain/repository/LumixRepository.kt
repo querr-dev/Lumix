@@ -41,6 +41,7 @@ interface LumixRepository {
     suspend fun setSubUpdateOnAppOpen(enabled: Boolean)
     suspend fun setPingOnAppOpen(enabled: Boolean)
     suspend fun setConnectOnAppOpen(enabled: Boolean)
+    suspend fun setAutoConnectOnBoot(enabled: Boolean)
     suspend fun setSubRequestTimeoutSeconds(seconds: Int)
     suspend fun toggleSplitTunnelPackage(packageName: String)
     suspend fun setSplitTunnelAllowListMode(allowList: Boolean)

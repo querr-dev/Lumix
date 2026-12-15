@@ -67,6 +67,7 @@ fun DashboardScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pendingTvTarget by viewModel.pendingTvTarget.collectAsStateWithLifecycle()
+    val pendingDeepLinkImport by viewModel.pendingDeepLinkImport.collectAsStateWithLifecycle()
     val isSendingToTv by viewModel.isSendingToTv.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -192,6 +193,46 @@ fun DashboardScreen(
                 )
             }
         }
+    }
+
+    if (pendingDeepLinkImport != null) {
+        val pending = pendingDeepLinkImport!!
+        AlertDialog(
+            onDismissRequest = viewModel::onDismissDeepLinkImport,
+            shape = RoundedCornerShape(28.dp),
+            title = { Text("Подтвердите импорт") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Добавить подписку или конфигурацию из внешней ссылки lumix://?",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (!pending.name.isNullOrBlank()) {
+                        Text(
+                            text = "Название: ${pending.name}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Text(
+                        text = pending.url,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 4,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::onConfirmDeepLinkImport) {
+                    Text("Импортировать")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::onDismissDeepLinkImport) {
+                    Text("Отмена")
+                }
+            },
+        )
     }
 
     if (pendingTvTarget != null) {
