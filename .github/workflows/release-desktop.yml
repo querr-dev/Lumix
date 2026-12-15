@@ -1,0 +1,118 @@
+name: Build & Upload Desktop Releases (Windows & Linux)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to upload assets to (e.g. v1.0.2)"
+        required: true
+        default: "v1.0.2"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download Windows core binaries (sing-box, xray, wintun, geoip/geosite)
+        shell: pwsh
+        run: |
+          $res = "desktop/resources/windows"
+          New-Item -ItemType Directory -Force -Path $res | Out-Null
+
+          # sing-box latest Windows amd64
+          $sbRel = Invoke-RestMethod "https://api.github.com/repos/SagerNet/sing-box/releases/latest"
+          $sbAsset = $sbRel.assets | Where-Object { $_.name -match "windows-amd64\.zip$" -and $_.name -notmatch "legacy|musl" } | Select-Object -First 1
+          Invoke-WebRequest $sbAsset.browser_download_url -OutFile "$env:TEMP\sing-box.zip"
+          Expand-Archive "$env:TEMP\sing-box.zip" -DestinationPath "$env:TEMP\sing-box" -Force
+          $sbExe = Get-ChildItem "$env:TEMP\sing-box" -Recurse -Filter "sing-box.exe" | Select-Object -First 1
+          Copy-Item $sbExe.FullName "$res\sing-box.exe" -Force
+
+          # Xray-core latest Windows 64
+          $xrRel = Invoke-RestMethod "https://api.github.com/repos/XTLS/Xray-core/releases/latest"
+          $xrAsset = $xrRel.assets | Where-Object { $_.name -eq "Xray-windows-64.zip" } | Select-Object -First 1
+          Invoke-WebRequest $xrAsset.browser_download_url -OutFile "$env:TEMP\xray.zip"
+          Expand-Archive "$env:TEMP\xray.zip" -DestinationPath "$env:TEMP\xray" -Force
+          Copy-Item "$env:TEMP\xray\xray.exe" "$res\xray.exe" -Force
+          Copy-Item "$env:TEMP\xray\geoip.dat" "$res\geoip.dat" -Force
+          Copy-Item "$env:TEMP\xray\geosite.dat" "$res\geosite.dat" -Force
+
+          # Wintun driver DLL (amd64)
+          Invoke-WebRequest "https://www.wintun.net/builds/wintun-0.14.1.zip" -OutFile "$env:TEMP\wintun.zip"
+          Expand-Archive "$env:TEMP\wintun.zip" -DestinationPath "$env:TEMP\wintun" -Force
+          Copy-Item "$env:TEMP\wintun\wintun\bin\amd64\wintun.dll" "$res\wintun.dll" -Force
+
+          Get-ChildItem $res
+
+      - name: Build Windows distributable & Inno Setup installer
+        shell: pwsh
+        run: |
+          .\gradlew.bat :desktop:test :desktop:createDistributable --no-daemon
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue)?.Source
+          if (-not $iscc) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc "installer\LumixSetup.iss"
+          if (-not (Test-Path "Lumix-Windows-Setup.exe")) {
+            throw "Lumix-Windows-Setup.exe not produced"
+          }
+
+      - name: Upload Lumix-Windows-Setup.exe to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.event.inputs.tag }}" "Lumix-Windows-Setup.exe" --clobber
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download Linux core binaries (sing-box, xray, geoip/geosite)
+        run: |
+          set -euo pipefail
+          RES="desktop/resources/linux"
+          mkdir -p "$RES"
+
+          SB_URL="$(curl -fsSL https://api.github.com/repos/SagerNet/sing-box/releases/latest | python3 -c 'import json,sys,re; d=json.load(sys.stdin); print([a["browser_download_url"] for a in d["assets"] if re.search(r"linux-amd64\.tar\.gz$", a["name"]) and "musl" not in a["name"]][0])')"
+          curl -fsSL "$SB_URL" -o /tmp/sb.tar.gz
+          mkdir -p /tmp/sb && tar -xzf /tmp/sb.tar.gz -C /tmp/sb
+          cp "$(find /tmp/sb -name sing-box -type f | head -n 1)" "$RES/sing-box"
+          chmod +x "$RES/sing-box"
+
+          XR_URL="$(curl -fsSL https://api.github.com/repos/XTLS/Xray-core/releases/latest | python3 -c 'import json,sys; d=json.load(sys.stdin); print([a["browser_download_url"] for a in d["assets"] if a["name"] == "Xray-linux-64.zip"][0])')"
+          curl -fsSL "$XR_URL" -o /tmp/xr.zip
+          mkdir -p /tmp/xr && unzip -oq /tmp/xr.zip -d /tmp/xr
+          cp /tmp/xr/xray "$RES/xray"
+          cp /tmp/xr/geoip.dat "$RES/geoip.dat"
+          cp /tmp/xr/geosite.dat "$RES/geosite.dat"
+          chmod +x "$RES/xray"
+          ls -lh "$RES"
+
+      - name: Build Linux Beta package
+        run: |
+          chmod +x gradlew packaging/linux/build-linux.sh
+          ./packaging/linux/build-linux.sh
+
+      - name: Upload Lumix-Linux-x64.tar.gz to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.event.inputs.tag }}" "Lumix-Linux-x64.tar.gz" --clobber

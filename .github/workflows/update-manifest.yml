@@ -94,6 +94,8 @@ jobs:
           android_entry = existing.get("android", {"url": "", "sha256": "", "sizeBytes": 0})
           tv_entry = existing.get("androidTv", {"url": "", "sha256": "", "sizeBytes": 0})
           win_entry = existing.get("windows", {"url": "", "sha256": "", "sizeBytes": 0})
+          mac_entry = existing.get("macos", {"url": "", "sha256": "", "sizeBytes": 0})
+          linux_entry = existing.get("linux", {"url": "", "sha256": "", "sizeBytes": 0})
 
           for asset in rel.get("assets", []):
               name = asset.get("name", "")
@@ -107,6 +109,10 @@ jobs:
                   android_entry = download_and_hash(name, browser_url)
               elif lower.endswith(".exe"):
                   win_entry = download_and_hash(name, browser_url)
+              elif lower.endswith(".dmg"):
+                  mac_entry = download_and_hash(name, browser_url)
+              elif lower.endswith(".appimage") or ("linux" in lower and lower.endswith(".tar.gz")):
+                  linux_entry = download_and_hash(name, browser_url)
 
           # Preserve per-platform versionName: explicit override in release body
           # (androidVersion / androidTvVersion / windowsVersion: X.Y.Z) wins,
@@ -127,6 +133,8 @@ jobs:
           android_entry = with_platform_version(android_entry, existing.get("android"), "androidVersion")
           tv_entry = with_platform_version(tv_entry, existing.get("androidTv"), "androidTvVersion")
           win_entry = with_platform_version(win_entry, existing.get("windows"), "windowsVersion")
+          mac_entry = with_platform_version(mac_entry, existing.get("macos"), "macosVersion")
+          linux_entry = with_platform_version(linux_entry, existing.get("linux"), "linuxVersion")
 
           manifest = {
               "versionName": version_name,
@@ -137,6 +145,8 @@ jobs:
               "android": android_entry,
               "androidTv": tv_entry,
               "windows": win_entry,
+              "macos": mac_entry,
+              "linux": linux_entry,
           }
 
           with open("update.json", "w", encoding="utf-8") as out:
