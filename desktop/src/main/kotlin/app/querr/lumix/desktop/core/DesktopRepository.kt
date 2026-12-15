@@ -94,8 +94,25 @@ class DesktopRepository(
 
     suspend fun importFromText(rawText: String, customName: String? = null): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            val trimmed = rawText.trim()
-            require(trimmed.isNotEmpty()) { "Введите ссылку на подписку или конфиг сервера" }
+            val rawTrimmed = rawText.trim()
+            require(rawTrimmed.isNotEmpty()) { "Введите ссылку на подписку или конфиг сервера" }
+
+            // Unwrap Lumix Share JSON export if imported from a .json file
+            var trimmed = rawTrimmed
+            var resolvedCustomName = customName
+            if (rawTrimmed.startsWith("{") && rawTrimmed.contains("\"lumixShare\"")) {
+                runCatching {
+                    val obj = json.parseToJsonElement(rawTrimmed) as? kotlinx.serialization.json.JsonObject
+                    val sharedUrl = obj?.get("url")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }?.trim()
+                    val sharedTitle = obj?.get("title")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }?.trim()
+                    if (!sharedUrl.isNullOrBlank()) {
+                        trimmed = sharedUrl
+                        if (resolvedCustomName.isNullOrBlank() && !sharedTitle.isNullOrBlank()) {
+                            resolvedCustomName = sharedTitle.removePrefix("Подписка «").removeSuffix("»")
+                        }
+                    }
+                }
+            }
 
             val isHttpUrl = (trimmed.startsWith("http://", ignoreCase = true) ||
                 trimmed.startsWith("https://", ignoreCase = true)) && !trimmed.contains('\n')
@@ -106,7 +123,7 @@ class DesktopRepository(
                 val cur = _state.value
                 val existing = cur.subscriptions.firstOrNull { it.url.equals(trimmed, ignoreCase = true) }
                 val subId = existing?.id ?: UUID.randomUUID().toString()
-                val fetched = fetchSubscription(trimmed, subId, customName ?: existing?.name, existing)
+                val fetched = fetchSubscription(trimmed, subId, resolvedCustomName ?: existing?.name, existing)
 
                 val updatedSubs = if (existing != null) {
                     cur.subscriptions.map { if (it.id == subId) fetched.first else it }

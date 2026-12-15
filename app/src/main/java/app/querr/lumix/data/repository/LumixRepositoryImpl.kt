@@ -160,9 +160,26 @@ class LumixRepositoryImpl @Inject constructor(
         input: String,
         customSubscriptionName: String?,
     ): Result<ImportResult> {
-        val trimmed = input.trim()
-        if (trimmed.isEmpty()) {
+        val rawTrimmed = input.trim()
+        if (rawTrimmed.isEmpty()) {
             return Result.failure(IllegalArgumentException("Пустой ввод"))
+        }
+
+        // Unwrap Lumix Share JSON export if imported from a saved .json file
+        var trimmed = rawTrimmed
+        var resolvedName = customSubscriptionName
+        if (rawTrimmed.startsWith("{") && rawTrimmed.contains("\"lumixShare\"")) {
+            runCatching {
+                val obj = org.json.JSONObject(rawTrimmed)
+                val sharedUrl = obj.optString("url", "").trim()
+                val sharedTitle = obj.optString("title", "").trim()
+                if (sharedUrl.isNotEmpty()) {
+                    trimmed = sharedUrl
+                    if (resolvedName.isNullOrBlank() && sharedTitle.isNotEmpty()) {
+                        resolvedName = sharedTitle.removePrefix("Подписка «").removeSuffix("»")
+                    }
+                }
+            }
         }
 
         // Treat as HTTP(S) subscription URL unless it contains proxy credentials (`user:pass@`)
@@ -177,7 +194,7 @@ class LumixRepositoryImpl @Inject constructor(
             return subscriptionFetcher.fetch(trimmed, subId).map { fetched ->
                 val subscription = Subscription(
                     id = subId,
-                    name = customSubscriptionName?.takeIf { it.isNotBlank() }
+                    name = resolvedName?.takeIf { it.isNotBlank() }
                         ?: existing?.name
                         ?: fetched.title,
                     url = trimmed,

@@ -1,5 +1,8 @@
 package app.querr.lumix.ui.screens.profiles
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -30,13 +33,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -70,7 +76,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,6 +94,7 @@ import app.querr.lumix.ui.screens.dashboard.ServerProfileUiItem
 import app.querr.lumix.ui.theme.LumixTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import app.querr.lumix.core.common.LumixDeepLinkCommand
 import app.querr.lumix.core.common.LumixDeepLinkParser
 import app.querr.lumix.core.network.QrCodeGenerator
 
@@ -387,7 +398,38 @@ fun ServersScreen(
 
     val activeQr = qrSharePayload
     if (activeQr != null) {
+        val context = LocalContext.current
+        val clipboard = LocalClipboardManager.current
         val qrBitmap = remember(activeQr.second) { QrCodeGenerator.generate(activeQr.second, sizePx = 512) }
+        val sourceUrl = remember(activeQr.second) {
+            (LumixDeepLinkParser.parse(activeQr.second) as? LumixDeepLinkCommand.Import)?.url ?: activeQr.second
+        }
+        val saveJsonLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("application/json"),
+        ) { uri ->
+            if (uri != null) {
+                runCatching {
+                    fun esc(s: String) = s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+                    val jsonPayload = """
+                        {
+                          "lumixShare": true,
+                          "version": "1.0.2",
+                          "title": "${esc(activeQr.first)}",
+                          "url": "${esc(sourceUrl)}",
+                          "lumixUri": "${esc(activeQr.second)}"
+                        }
+                    """.trimIndent() + "\n"
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(jsonPayload.toByteArray(Charsets.UTF_8))
+                    }
+                }.onSuccess {
+                    Toast.makeText(context, "Сохранено в JSON", Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    Toast.makeText(context, "Ошибка сохранения JSON", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
         AlertDialog(
             onDismissRequest = { qrSharePayload = null },
             shape = RoundedCornerShape(28.dp),
@@ -395,7 +437,7 @@ fun ServersScreen(
             text = {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (qrBitmap != null) {
@@ -408,18 +450,72 @@ fun ServersScreen(
                                 contentDescription = "QR-код",
                                 modifier = Modifier
                                     .padding(12.dp)
-                                    .size(220.dp),
+                                    .size(200.dp),
                             )
                         }
                     }
                     Text(
-                        text = "Отсканируйте этот QR-код в Lumix на другом устройстве",
+                        text = "Отсканируйте QR или нажмите на ссылку ниже, чтобы скопировать:",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                clipboard.setText(AnnotatedString(sourceUrl))
+                                Toast.makeText(context, "Ссылка скопирована", Toast.LENGTH_SHORT).show()
+                            },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = sourceUrl,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = "Копировать ссылку",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val safeName = activeQr.first.replace(Regex("[^a-zA-Z0-9а-яА-Я._-]"), "_").take(40).ifBlank { "lumix_share" }
+                            saveJsonLauncher.launch("${safeName}.json")
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Сохранить как JSON")
+                    }
                 }
             },
             confirmButton = {
+                TextButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(sourceUrl))
+                        Toast.makeText(context, "Ссылка скопирована", Toast.LENGTH_SHORT).show()
+                    },
+                ) {
+                    Text("Копировать")
+                }
+            },
+            dismissButton = {
                 TextButton(onClick = { qrSharePayload = null }) {
                     Text("Закрыть")
                 }

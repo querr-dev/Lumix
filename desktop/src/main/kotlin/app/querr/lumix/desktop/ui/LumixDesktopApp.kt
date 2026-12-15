@@ -407,6 +407,7 @@ fun LumixDesktopApp(
                     title = activeQr.first,
                     payload = activeQr.second,
                     onCopy = { viewModel.notifyCopied("Ссылка") },
+                    onNotify = viewModel::notifyMessage,
                     onDismiss = { qrSharePayload = null },
                 )
             }
@@ -2260,10 +2261,14 @@ private fun DesktopQrShareDialog(
     title: String,
     payload: String,
     onCopy: () -> Unit,
+    onNotify: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
     val qrBitmap = remember(payload) { DesktopQrCode.generateQrBitmap(payload, sizePx = 520) }
+    val sourceUrl = remember(payload) {
+        (DesktopDeepLinkParser.parse(payload) as? app.querr.lumix.desktop.core.DesktopDeepLinkCommand.Import)?.url ?: payload
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -2278,7 +2283,7 @@ private fun DesktopQrShareDialog(
         text = {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 if (qrBitmap != null) {
@@ -2292,7 +2297,7 @@ private fun DesktopQrShareDialog(
                             contentDescription = "QR-код",
                             modifier = Modifier
                                 .padding(12.dp)
-                                .size(220.dp),
+                                .size(200.dp),
                         )
                     }
                 } else {
@@ -2302,16 +2307,83 @@ private fun DesktopQrShareDialog(
                     )
                 }
                 Text(
-                    text = "Отсканируйте QR-код в Lumix на другом устройстве (Android / Windows / macOS)",
+                    text = "Отсканируйте QR или нажмите на ссылку ниже, чтобы скопировать:",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            clipboard.setText(AnnotatedString(sourceUrl))
+                            onCopy()
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = sourceUrl,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = "Копировать ссылку",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = {
+                        val safeName = title.replace(Regex("[^a-zA-Z0-9а-яА-Я._-]"), "_").take(40).ifBlank { "lumix_share" }
+                        val dest = pickWindowsFile(
+                            title = "Сохранить подписку как JSON",
+                            saveMode = true,
+                            defaultFile = "${safeName}.json",
+                        )
+                        if (dest != null) {
+                            runCatching {
+                                fun esc(s: String) = s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+                                val jsonPayload = """
+                                    {
+                                      "lumixShare": true,
+                                      "version": "$LUMIX_DESKTOP_VERSION",
+                                      "title": "${esc(title)}",
+                                      "url": "${esc(sourceUrl)}",
+                                      "lumixUri": "${esc(payload)}"
+                                    }
+                                """.trimIndent() + "\n"
+                                dest.writeText(jsonPayload, StandardCharsets.UTF_8)
+                            }.onSuccess {
+                                onNotify("Сохранено в ${dest.name}")
+                            }.onFailure { err ->
+                                onNotify("Ошибка сохранения: ${err.message ?: "не удалось записать файл"}")
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Сохранить как JSON")
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    clipboard.setText(AnnotatedString(payload))
+                    clipboard.setText(AnnotatedString(sourceUrl))
                     onCopy()
                 },
             ) {
