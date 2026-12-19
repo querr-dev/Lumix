@@ -155,6 +155,7 @@ fun LumixConnectionHero(
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
+    val hapticsEnabled = LumixTheme.hapticsEnabled
     val isExpressive = LumixTheme.isExpressive
     val isMonetActive = LumixTheme.isMonetActive
     val isConnected = vpnState is VpnState.Connected
@@ -318,8 +319,8 @@ fun LumixConnectionHero(
                 .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (isExpressive) {
-                // Expressive Morphing Toggle Button
+            if (isMonetActive) {
+                // Monet Expressive Morphing Toggle Button
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -334,7 +335,9 @@ fun LumixConnectionHero(
                         }
                         .background(buttonBrush)
                         .clickable(enabled = !isBusy) {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (hapticsEnabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
                             onToggleClick()
                         },
                 ) {
@@ -361,31 +364,34 @@ fun LumixConnectionHero(
                     }
                 }
             } else {
-                // Classic strict toggle button (12.dp rounded square, no morph/breathing)
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(buttonBrush)
-                        .clickable(enabled = !isBusy) {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onToggleClick()
-                        },
+                // Clean Apple Tactile Squircle Toggle Button (solid fill, spring press, no clover)
+                TactilePressable(
+                    onClick = { if (!isBusy) onToggleClick() },
+                    enabled = !isBusy,
+                    shape = RoundedCornerShape(20.dp),
+                    containerColor = btnStartColor,
+                    borderColor = btnStartColor.copy(alpha = 0.8f),
+                    hapticType = HapticFeedbackType.LongPress,
+                    modifier = Modifier.size(72.dp),
                 ) {
-                    if (isBusy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(26.dp),
-                            color = buttonIconColor,
-                            strokeWidth = 2.5.dp,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = if (isConnected) Icons.Rounded.Shield else Icons.Rounded.PowerSettingsNew,
-                            contentDescription = if (isConnected) "Отключить VPN" else "Подключить VPN",
-                            tint = buttonIconColor,
-                            modifier = Modifier.size(30.dp),
-                        )
+                    Box(
+                        modifier = Modifier.align(Alignment.Center),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isBusy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(28.dp),
+                                color = buttonIconColor,
+                                strokeWidth = 2.8.dp,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (isConnected) Icons.Rounded.Shield else Icons.Rounded.PowerSettingsNew,
+                                contentDescription = if (isConnected) "Отключить VPN" else "Подключить VPN",
+                                tint = buttonIconColor,
+                                modifier = Modifier.size(32.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -435,8 +441,8 @@ fun LumixConnectionHero(
                     }
                 }
 
-                // Expressive wavy line vs Classic strict straight line
-                if (isExpressive) {
+                // Animated wavy bar strictly ONLY in Monet themes; clean solid progress bar in all other themes
+                if (isMonetActive) {
                     WavyTrafficIndicator(
                         isConnected = isConnected,
                         isBusy = isBusy,
@@ -452,13 +458,15 @@ fun LumixConnectionHero(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 8.dp)
-                            .height(3.dp)
+                            .height(4.dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(
-                                if (isConnected || isBusy) {
-                                    MaterialTheme.colorScheme.primary
+                                if (isConnected) {
+                                    LumixTheme.extendedColors.connected
+                                } else if (isBusy) {
+                                    LumixTheme.extendedColors.connecting
                                 } else {
-                                    cardContentColor.copy(alpha = 0.25f)
+                                    cardContentColor.copy(alpha = 0.22f)
                                 },
                             ),
                     )
@@ -495,11 +503,13 @@ fun LumixConnectionHero(
 
 /**
  * Isolated 1-second session timer with per-character vertical rolling digit transitions.
+ * Shared 1-to-1 across ALL 3 Home Screen layouts without any simplification.
  */
 @Composable
-private fun IsolatedSessionTimer(
+fun IsolatedSessionTimer(
     connectedSinceMillis: Long,
     color: Color,
+    modifier: Modifier = Modifier,
 ) {
     var elapsedMillis by remember(connectedSinceMillis) {
         mutableLongStateOf((System.currentTimeMillis() - connectedSinceMillis).coerceAtLeast(0L))
@@ -668,30 +678,27 @@ fun SelectedServerCard(
     profile: ServerProfile?,
     onClick: () -> Unit,
     isAutoSelect: Boolean = false,
+    trafficStats: TrafficStats? = null,
+    showSpeed: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val corner = if (LumixTheme.isExpressive) 24.dp else 12.dp
-    Surface(
+    TactilePressable(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(corner),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-        ),
+        shape = TactileLargeSquircleShape,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        borderColor = LumixTheme.extendedColors.border,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 15.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(LumixTheme.extendedColors.surfaceAlt),
                 contentAlignment = Alignment.Center,
             ) {
                 if (profile?.countryFlag != null) {
@@ -719,6 +726,7 @@ fun SelectedServerCard(
                         else -> "Нет выбранного сервера"
                     },
                     style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -733,8 +741,27 @@ fun SelectedServerCard(
                 )
             }
 
+            if (showSpeed && trafficStats != null) {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    modifier = Modifier.padding(end = 10.dp),
+                ) {
+                    Text(
+                        text = "↓ ${Formatters.formatSpeed(trafficStats.downloadSpeedBps)}",
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = LumixTheme.extendedColors.connected,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = "↑ ${Formatters.formatSpeed(trafficStats.uploadSpeedBps)}",
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+
             if (profile != null) {
-                Spacer(modifier = Modifier.width(10.dp))
                 LatencyBadge(latencyMs = profile.latencyMs)
             }
 

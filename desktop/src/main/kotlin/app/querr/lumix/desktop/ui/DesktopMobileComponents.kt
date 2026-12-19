@@ -23,11 +23,13 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,8 +40,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Home
@@ -90,6 +92,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
@@ -260,30 +263,19 @@ fun DesktopBottomNavigation(
     selectedTab: DesktopDockTab,
     onTabSelected: (DesktopDockTab) -> Unit,
     modifier: Modifier = Modifier,
+    showCenterPowerButton: Boolean = false,
+    vpnState: DesktopVpnState = DesktopVpnState.Disconnected,
+    onToggleVpn: (() -> Unit)? = null,
 ) {
-    if (LumixDesktopStyle.isExpressive) {
-        DesktopFloatingDockIsland(
-            selectedTab = selectedTab,
-            onTabSelected = onTabSelected,
-            modifier = modifier,
-        )
-    } else {
-        NavigationBar(
-            modifier = modifier,
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            tonalElevation = 0.dp,
-        ) {
-            DesktopDockTab.entries.forEach { tab ->
-                val isSelected = tab == selectedTab
-                NavigationBarItem(
-                    selected = isSelected,
-                    onClick = { if (!isSelected) onTabSelected(tab) },
-                    icon = { Icon(tab.icon, contentDescription = tab.label) },
-                    label = { Text(tab.label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
-                )
-            }
-        }
-    }
+    // Unified Floating Dock across ALL themes on Desktop (solid surface, 1px border, NO blur)
+    DesktopFloatingDockIsland(
+        selectedTab = selectedTab,
+        onTabSelected = onTabSelected,
+        modifier = modifier,
+        showCenterPowerButton = showCenterPowerButton,
+        vpnState = vpnState,
+        onToggleVpn = onToggleVpn,
+    )
 }
 
 @Composable
@@ -291,6 +283,9 @@ fun DesktopFloatingDockIsland(
     selectedTab: DesktopDockTab,
     onTabSelected: (DesktopDockTab) -> Unit,
     modifier: Modifier = Modifier,
+    showCenterPowerButton: Boolean = false,
+    vpnState: DesktopVpnState = DesktopVpnState.Disconnected,
+    onToggleVpn: (() -> Unit)? = null,
 ) {
     Box(
         modifier = modifier
@@ -301,9 +296,9 @@ fun DesktopFloatingDockIsland(
         Surface(
             shape = DockPillShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 6.dp,
-            shadowElevation = 6.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Row(
                 modifier = Modifier
@@ -312,7 +307,57 @@ fun DesktopFloatingDockIsland(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                DesktopDockTab.entries.forEach { tab ->
+                val tabs = DesktopDockTab.entries
+                val leftTabs = if (showCenterPowerButton) tabs.take(2) else tabs
+                val rightTabs = if (showCenterPowerButton) tabs.drop(2) else emptyList()
+
+                leftTabs.forEach { tab ->
+                    val isSelected = tab == selectedTab
+                    DesktopDockTabItem(
+                        tab = tab,
+                        isSelected = isSelected,
+                        onClick = { if (!isSelected) onTabSelected(tab) },
+                    )
+                }
+
+                if (showCenterPowerButton && onToggleVpn != null) {
+                    val isConnected = vpnState is DesktopVpnState.Connected
+                    val isConnecting = vpnState is DesktopVpnState.Connecting
+                    val powerBg by animateColorAsState(
+                        targetValue = when {
+                            isConnected -> LumixDesktopStyle.extendedColors.connected
+                            isConnecting -> MaterialTheme.colorScheme.primaryContainer
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                        animationSpec = tween(220),
+                    )
+                    TactilePressable(
+                        onClick = onToggleVpn,
+                        shape = CircleShape,
+                        containerColor = powerBg,
+                        borderColor = powerBg,
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                            if (isConnecting) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.PowerSettingsNew,
+                                    contentDescription = "Подключить / отключить",
+                                    tint = if (isConnected) LumixDesktopStyle.extendedColors.onConnected else MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                rightTabs.forEach { tab ->
                     val isSelected = tab == selectedTab
                     DesktopDockTabItem(
                         tab = tab,
@@ -326,11 +371,23 @@ fun DesktopFloatingDockIsland(
 }
 
 @Composable
+private fun DesktopDockTab.localizedLabel(): String {
+    val s = LumixDesktopStrings
+    return when (this) {
+        DesktopDockTab.HOME -> s.tabHome
+        DesktopDockTab.SERVERS -> s.tabServers
+        DesktopDockTab.ADD -> s.tabAdd
+        DesktopDockTab.SETTINGS -> s.tabSettings
+    }
+}
+
+@Composable
 private fun DesktopDockTabItem(
     tab: DesktopDockTab,
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
+    val tabLabel = tab.localizedLabel()
     val containerColor by animateColorAsState(
         targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
@@ -353,7 +410,7 @@ private fun DesktopDockTabItem(
     ) {
         Icon(
             imageVector = tab.icon,
-            contentDescription = tab.label,
+            contentDescription = tabLabel,
             tint = contentColor,
             modifier = Modifier.size(21.dp),
         )
@@ -367,7 +424,7 @@ private fun DesktopDockTabItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(modifier = Modifier.width(7.dp))
                 Text(
-                    text = tab.label,
+                    text = tabLabel,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = contentColor,
@@ -489,22 +546,40 @@ fun DesktopConnectionHero(
     val buttonShape = remember { ExpressiveMorphFlowerShape { morphProgressState.value } }
     val cardCorner = if (isExpressive) 28.dp else 12.dp
 
+    val heroRim = rememberTactileBevelBrush(
+        baseBorder = if (isConnected) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant,
+        isAccentSurface = isConnected,
+    )
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(animationSpec = DockSizeSpring),
+            .animateContentSize(animationSpec = DockSizeSpring)
+            .border(BorderStroke(1.dp, heroRim), RoundedCornerShape(cardCorner)),
         shape = RoundedCornerShape(cardCorner),
         color = Color.Transparent,
         contentColor = cardContentColor,
         tonalElevation = 0.dp,
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(cardBrush)
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .background(cardBrush),
         ) {
+            TileWatermarkShape(
+                kind = TileWatermarkKind.COOKIE_12,
+                color = if (isConnected) MaterialTheme.colorScheme.primary else cardContentColor,
+                isAccent = isConnected,
+                isActive = isConnected || isBusy,
+                phaseKey = "home_hero_card",
+                watermarkSize = 118.dp,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
             if (isExpressive) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -572,12 +647,13 @@ fun DesktopConnectionHero(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
+                    val s = LumixDesktopStrings
                     Text(
                         text = when (vpnState) {
-                            is DesktopVpnState.Connected -> "Подключено"
-                            is DesktopVpnState.Connecting -> "Подключение…"
-                            is DesktopVpnState.Error -> "Ошибка"
-                            DesktopVpnState.Disconnected -> if (hasSelectedProfile) "Отключено" else "Выберите узел"
+                            is DesktopVpnState.Connected -> s.connected
+                            is DesktopVpnState.Connecting -> s.connecting
+                            is DesktopVpnState.Error -> s.errorLabel
+                            DesktopVpnState.Disconnected -> if (hasSelectedProfile) s.disconnected else s.chooseNode
                         },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
@@ -591,12 +667,12 @@ fun DesktopConnectionHero(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "↓ ${DesktopFormatters.formatSpeed(trafficStats.downloadSpeedBps)}",
+                                text = "↓ ${s.formatSpeed(trafficStats.downloadSpeedBps)}",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                                 color = cardContentColor.copy(alpha = 0.85f),
                             )
                             Text(
-                                text = "↑ ${DesktopFormatters.formatSpeed(trafficStats.uploadSpeedBps)}",
+                                text = "↑ ${s.formatSpeed(trafficStats.uploadSpeedBps)}",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                                 color = cardContentColor.copy(alpha = 0.75f),
                             )
@@ -635,11 +711,12 @@ fun DesktopConnectionHero(
                         color = cardContentColor,
                     )
                 } else {
+                    val s = LumixDesktopStrings
                     Text(
                         text = when (vpnState) {
                             is DesktopVpnState.Error -> vpnState.message
-                            is DesktopVpnState.Connecting -> "Установка защищённого туннеля…"
-                            else -> "Нажмите кнопку слева для подключения"
+                            is DesktopVpnState.Connecting -> s.connectingDesc
+                            else -> s.tapLeftToConnect
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (vpnState is DesktopVpnState.Error) {
@@ -652,12 +729,13 @@ fun DesktopConnectionHero(
                     )
                 }
             }
+            }
         }
     }
 }
 
 @Composable
-private fun DesktopRollingSessionTimer(
+fun DesktopRollingSessionTimer(
     connectedSinceMillis: Long,
     color: Color,
 ) {
@@ -794,15 +872,19 @@ fun DesktopSubscriptionSummaryCard(
     val isTelegramSupport = remember(supportUrl) { isTelegramSupportUrl(supportUrl) }
     val cardCorner = if (LumixDesktopStyle.isExpressive) 24.dp else 12.dp
 
-    Surface(
+    TactileCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(cardCorner),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        borderColor = MaterialTheme.colorScheme.outlineVariant,
+        watermark = TileWatermarkKind.ARCH,
+        watermarkColor = MaterialTheme.colorScheme.primary,
+        phaseKey = "sub_summary_${subscription.id}",
+        watermarkSize = 98.dp,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(
@@ -837,8 +919,9 @@ fun DesktopSubscriptionSummaryCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    val s = LumixDesktopStrings
                     Text(
-                        text = "До: ${DesktopFormatters.formatExpireDate(userInfo?.expireTimestampSec)}",
+                        text = "${s.expiresPrefix} ${s.formatExpireDate(userInfo?.expireTimestampSec)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (userInfo?.isExpired() == true) {
                             MaterialTheme.colorScheme.error
@@ -925,11 +1008,12 @@ fun DesktopSubscriptionSummaryCard(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
+                val s = LumixDesktopStrings
                 Text(
                     text = if (userInfo.isUnlimited) {
-                        "${DesktopFormatters.formatBytes(userInfo.usedBytes)} / Безлимит"
+                        "${s.formatBytes(userInfo.usedBytes)} / ${s.unlimited}"
                     } else {
-                        "${DesktopFormatters.formatBytes(userInfo.usedBytes)} / ${DesktopFormatters.formatBytes(userInfo.totalBytes)}"
+                        "${s.formatBytes(userInfo.usedBytes)} / ${s.formatBytes(userInfo.totalBytes)}"
                     },
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -965,17 +1049,20 @@ fun DesktopSelectedServerCard(
     modifier: Modifier = Modifier,
 ) {
     val corner = if (LumixDesktopStyle.isExpressive) 24.dp else 12.dp
-    Surface(
+    TactilePressable(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(corner),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+        watermark = TileWatermarkKind.COOKIE_4,
+        watermarkColor = MaterialTheme.colorScheme.primary,
+        phaseKey = "selected_server_card",
+        watermarkSize = 86.dp,
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -994,22 +1081,26 @@ fun DesktopSelectedServerCard(
 
             Spacer(modifier = Modifier.width(14.dp))
 
+            val s = LumixDesktopStrings
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = when {
-                        profile != null && isAutoSelect -> "Авто · ${profile.name}"
+                        profile != null && isAutoSelect -> "${s.autoPrefix} · ${profile.name}"
                         profile != null -> profile.name
-                        isAutoSelect -> "Автовыбор лучшего сервера"
-                        else -> "Нет выбранного сервера"
+                        isAutoSelect -> s.autoSelectShort
+                        else -> s.noSelectedServer
                     },
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        textDirection = TextDirection.Content,
+                    ),
+                    textAlign = TextAlign.Start,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = profile?.protocolBadge ?: "Нажмите, чтобы добавить подписку или ключ",
+                    text = profile?.protocolBadge ?: s.tapToAddSubOrKey,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1025,8 +1116,8 @@ fun DesktopSelectedServerCard(
             Spacer(modifier = Modifier.width(6.dp))
 
             Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = "Выбрать сервер",
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = LumixDesktopStrings.selectServer,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1037,7 +1128,6 @@ fun DesktopSelectedServerCard(
  * 1:1 port of Android's `RoutingModeSelector` (`DashboardComponents.kt`):
  * Includes `"Маршрутизация"` caption and clean `icon = {}` segmented pills.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DesktopRoutingModeSelector(
     selectedMode: DesktopRoutingMode,
@@ -1052,23 +1142,12 @@ fun DesktopRoutingModeSelector(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
         )
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            modes.forEachIndexed { index, mode ->
-                SegmentedButton(
-                    selected = selectedMode == mode,
-                    onClick = { onModeSelected(mode) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-                    icon = {},
-                ) {
-                    Text(
-                        text = mode.shortTitle,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
+        SegmentedPillControl(
+            items = modes,
+            selectedItem = selectedMode,
+            itemLabel = { it.shortTitle },
+            onItemSelected = onModeSelected,
+        )
     }
 }
 
@@ -1080,13 +1159,14 @@ fun DesktopLatencyBadge(
     latencyMs: Int?,
     modifier: Modifier = Modifier,
 ) {
+    val s = LumixDesktopStrings
     val extended = LumixDesktopStyle.extendedColors
     val (text, color) = when {
         latencyMs == null -> "—" to MaterialTheme.colorScheme.onSurfaceVariant
-        latencyMs < 0 -> "Таймаут" to extended.latencyPoor
-        latencyMs <= 120 -> "$latencyMs мс" to extended.latencyGood
-        latencyMs <= 280 -> "$latencyMs мс" to extended.latencyMedium
-        else -> "$latencyMs мс" to extended.latencyPoor
+        latencyMs < 0 -> s.timeoutLabel to extended.latencyPoor
+        latencyMs <= 120 -> "$latencyMs ${s.msUnit}" to extended.latencyGood
+        latencyMs <= 280 -> "$latencyMs ${s.msUnit}" to extended.latencyMedium
+        else -> "$latencyMs ${s.msUnit}" to extended.latencyPoor
     }
 
     Surface(

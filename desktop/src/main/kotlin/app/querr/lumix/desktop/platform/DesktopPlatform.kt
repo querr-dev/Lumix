@@ -851,9 +851,30 @@ object DesktopPlatform {
             .start()
         val out = proc.inputStream.bufferedReader(StandardCharsets.UTF_8).readText().trim()
         val code = proc.waitFor()
-        if (code != 0) return@runCatching defaultSeed
-        parseMacOsAccentCode(out.toIntOrNull()) ?: defaultSeed
-    }.getOrDefault(defaultSeed)
+        if (code == 0) {
+            parseMacOsAccentCode(out.toIntOrNull())?.let { return@runCatching it }
+        }
+        // When macOS is set to default Multicolor/Blue, AppleAccentColor is unset; read AppleHighlightColor or use macOS System Blue
+        val hlProc = ProcessBuilder("defaults", "read", "-g", "AppleHighlightColor")
+            .redirectErrorStream(true)
+            .start()
+        val hlOut = hlProc.inputStream.bufferedReader(StandardCharsets.UTF_8).readText().trim()
+        if (hlProc.waitFor() == 0) {
+            val parts = hlOut.split(Regex("\\s+"))
+            if (parts.size >= 3) {
+                val r = parts[0].toFloatOrNull()
+                val g = parts[1].toFloatOrNull()
+                val b = parts[2].toFloatOrNull()
+                if (r != null && g != null && b != null) {
+                    val ri = (r.coerceIn(0f, 1f) * 255f).toInt()
+                    val gi = (g.coerceIn(0f, 1f) * 255f).toInt()
+                    val bi = (b.coerceIn(0f, 1f) * 255f).toInt()
+                    return@runCatching (0xFFL shl 24) or (ri.toLong() shl 16) or (gi.toLong() shl 8) or bi.toLong()
+                }
+            }
+        }
+        0xFF007AFFL // macOS default System Blue
+    }.getOrDefault(0xFF007AFFL)
 
     internal fun parseMacOsAccentCode(code: Int?): Long? = when (code) {
         -1 -> 0xFF8E8E93L // Graphite

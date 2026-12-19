@@ -8,7 +8,11 @@ import app.querr.lumix.desktop.core.DesktopRepository
 import app.querr.lumix.desktop.core.DesktopSingBoxEngine
 import app.querr.lumix.desktop.core.DesktopUpdateManager
 import app.querr.lumix.desktop.model.DesktopAutoSelectExclusionRules
+import app.querr.lumix.desktop.model.DesktopAppLanguage
+import app.querr.lumix.desktop.model.DesktopAppearanceMode
 import app.querr.lumix.desktop.model.DesktopCoreEngine
+import app.querr.lumix.desktop.model.DesktopDynamicSource
+import app.querr.lumix.desktop.model.DesktopHomeLayoutStyle
 import app.querr.lumix.desktop.model.DesktopLumixTheme
 import app.querr.lumix.desktop.model.DesktopPingType
 import app.querr.lumix.desktop.model.DesktopRoutingMode
@@ -273,8 +277,6 @@ class DesktopViewModel(
                     .onSuccess {
                         _trafficStats.value = DesktopTrafficStats()
                         _vpnState.value = DesktopVpnState.Connected(target.id, System.currentTimeMillis())
-                        val usedLabel = if (target.requiresXrayTransport) "Xray · XHTTP" else effectiveEngine.title
-                        _messages.tryEmit("Подключено к ${target.name} ($usedLabel)")
                     }
                     .onFailure { err ->
                         _vpnState.value = DesktopVpnState.Error(err.message ?: "Ошибка запуска ${effectiveEngine.title}")
@@ -301,8 +303,6 @@ class DesktopViewModel(
         val current = uiState.value.settings.coreEngine
         if (current == newEngine) return
         repository.updateSettings { it.copy(coreEngine = newEngine) }
-        val badge = if (newEngine.isBeta) "${newEngine.title} (Бета)" else newEngine.title
-        _messages.tryEmit("Выбрано ядро: $badge")
         if (_vpnState.value is DesktopVpnState.Connected) {
             connect(forceEngine = newEngine)
         }
@@ -315,7 +315,6 @@ class DesktopViewModel(
                 engine.stopSync()
                 _vpnState.value = DesktopVpnState.Disconnected
                 _trafficStats.value = DesktopTrafficStats()
-                _messages.tryEmit("Отключено")
             }
         }
     }
@@ -331,6 +330,20 @@ class DesktopViewModel(
                 }
                 .onFailure { _messages.tryEmit(it.message ?: "Ошибка импорта") }
             _isImporting.value = false
+        }
+    }
+
+    fun importFromTextWithCallback(
+        rawText: String,
+        customName: String? = null,
+        onComplete: (Result<String>) -> Unit,
+    ) {
+        if (_isImporting.value) return
+        scope.launch {
+            _isImporting.value = true
+            val res = repository.importFromText(rawText, customName)
+            _isImporting.value = false
+            onComplete(res)
         }
     }
 
@@ -363,12 +376,10 @@ class DesktopViewModel(
 
     fun deleteSubscription(subId: String) {
         repository.deleteSubscription(subId)
-        _messages.tryEmit("Подписка удалена")
     }
 
     fun deleteProfile(profileId: String) {
         repository.deleteProfile(profileId)
-        _messages.tryEmit("Профиль удалён")
     }
 
     fun selectProfile(profileId: String) {
@@ -418,8 +429,7 @@ class DesktopViewModel(
     }
 
     fun toggleExcludeAutoSelect(profileId: String, name: String) {
-        val excluded = repository.toggleExcludeFromAutoSelect(profileId, name)
-        _messages.tryEmit(if (excluded) "Исключён из автовыбора: $name" else "Возвращён в автовыбор: $name")
+        repository.toggleExcludeFromAutoSelect(profileId, name)
     }
 
     fun setRoutingMode(mode: DesktopRoutingMode) {
@@ -469,34 +479,58 @@ class DesktopViewModel(
     fun getRunningProcesses(): List<String> = repository.listRunningProcesses()
     fun notifyCopied(label: String) { _messages.tryEmit("$label скопирован") }
 
-    // Theme & Wallpaper actions
-    fun selectTheme(themeId: String) = repository.selectTheme(themeId)
+    // Theme, Layout, Language & Behavior actions
+    fun selectTheme(themeId: String) {
+        repository.updateSettings { it.copy(activeThemeId = themeId, useMonet = false) }
+    }
+    fun setAppearanceMode(mode: DesktopAppearanceMode) {
+        repository.updateSettings { it.copy(appearanceMode = mode) }
+    }
+    fun setVoidBlackEnabled(enabled: Boolean) {
+        repository.updateSettings { it.copy(voidBlackEnabled = enabled) }
+    }
     fun setUseMonet(enabled: Boolean) = repository.updateSettings { it.copy(useMonet = enabled) }
+    fun setDynamicSource(source: DesktopDynamicSource) = repository.updateSettings { it.copy(dynamicSource = source) }
+    fun setDynamicWallpaperImage(sourceFile: File) {
+        repository.copyWallpaperToAppStorage(sourceFile)
+            .onSuccess { savedPath ->
+                repository.updateSettings {
+                    it.copy(
+                        useMonet = true,
+                        dynamicSource = DesktopDynamicSource.WALLPAPER_IMAGE,
+                        dynamicWallpaperPath = savedPath,
+                    )
+                }
+            }
+            .onFailure { _messages.tryEmit(it.message ?: "Не удалось прочитать изображение") }
+    }
+    fun setHomeLayoutStyle(style: DesktopHomeLayoutStyle) = repository.updateSettings { it.copy(homeLayoutStyle = style) }
+    fun setAppLanguage(language: DesktopAppLanguage) = repository.updateSettings { it.copy(appLanguage = language) }
+    fun setKillSwitchEnabled(enabled: Boolean) = repository.updateSettings { it.copy(killSwitchEnabled = enabled) }
+    fun setDiagnosticsOptIn(enabled: Boolean) = repository.updateSettings { it.copy(diagnosticsOptIn = enabled) }
+    fun setHapticsEnabled(enabled: Boolean) = repository.updateSettings { it.copy(hapticsEnabled = enabled) }
+    fun setOnboardingCompleted(completed: Boolean) = repository.updateSettings { it.copy(onboardingCompleted = completed) }
+    fun replayOnboarding() = repository.updateSettings { it.copy(onboardingCompleted = false) }
     fun saveCustomTheme(theme: DesktopLumixTheme) {
         repository.saveCustomTheme(theme, makeActive = true)
-        _messages.tryEmit("Тема «${theme.name}» сохранена")
     }
     fun deleteCustomTheme(themeId: String) {
         repository.deleteCustomTheme(themeId)
-        _messages.tryEmit("Тема удалена")
     }
     fun setGlobalWallpaper(sourceFile: File) {
         repository.copyWallpaperToAppStorage(sourceFile)
             .onSuccess { savedPath ->
                 repository.updateSettings { it.copy(globalWallpaperPath = savedPath) }
-                _messages.tryEmit("Обои установлены")
             }
             .onFailure { _messages.tryEmit(it.message ?: "Не удалось загрузить обои") }
     }
     fun copyThemeWallpaper(sourceFile: File): String? =
         repository.copyWallpaperToAppStorage(sourceFile)
-            .onSuccess { _messages.tryEmit("Обои добавлены в тему") }
             .onFailure { _messages.tryEmit(it.message ?: "Не удалось открыть изображение") }
             .getOrNull()
 
     fun clearGlobalWallpaper() {
         repository.updateSettings { it.copy(globalWallpaperPath = null) }
-        _messages.tryEmit("Обои удалены")
     }
     fun setGlobalWallpaperAlpha(alpha: Float) {
         repository.updateSettings { it.copy(globalWallpaperAlpha = alpha.coerceIn(0.05f, 0.75f)) }

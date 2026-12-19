@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -18,17 +19,104 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import app.querr.lumix.desktop.model.DesktopAppLanguage
+import app.querr.lumix.desktop.model.DesktopAppearanceMode
+import app.querr.lumix.desktop.model.DesktopDynamicSource
 import app.querr.lumix.desktop.model.DesktopLumixTheme
 import app.querr.lumix.desktop.model.DesktopSystemThemes
+import app.querr.lumix.desktop.model.DesktopThemeTokens
 import app.querr.lumix.desktop.platform.DesktopPlatform
 import org.jetbrains.skia.Image as SkiaImage
 import java.io.ByteArrayOutputStream
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.abs
+
+/**
+ * Extracts a vibrant dominant accent seed color (0xAARRGGBB) from an image file
+ * by sampling pixels into hue buckets weighted by saturation & mid-luminance.
+ */
+fun extractDesktopSeedColorFromImage(path: String): Long? = runCatching {
+    val file = File(path)
+    if (!file.exists() || file.length() <= 0L) return@runCatching null
+    val img = ImageIO.read(file) ?: return@runCatching null
+    val w = img.width.coerceAtLeast(1)
+    val h = img.height.coerceAtLeast(1)
+    val stepX = (w / 48).coerceAtLeast(1)
+    val stepY = (h / 48).coerceAtLeast(1)
+
+    val bucketWeight = DoubleArray(36)
+    val bucketR = DoubleArray(36)
+    val bucketG = DoubleArray(36)
+    val bucketB = DoubleArray(36)
+
+    var fallbackR = 0.0
+    var fallbackG = 0.0
+    var fallbackB = 0.0
+    var fallbackCount = 0
+
+    var y = 0
+    while (y < h) {
+        var x = 0
+        while (x < w) {
+            val rgb = img.getRGB(x, y)
+            val r = ((rgb ushr 16) and 0xFF) / 255.0
+            val g = ((rgb ushr 8) and 0xFF) / 255.0
+            val b = (rgb and 0xFF) / 255.0
+            fallbackR += r; fallbackG += g; fallbackB += b; fallbackCount++
+
+            val max = maxOf(r, g, b)
+            val min = minOf(r, g, b)
+            val l = (max + min) / 2.0
+            val d = max - min
+            if (d > 0.08 && l in 0.14..0.88) {
+                val s = if (l > 0.5) d / (2.0 - max - min) else d / (max + min)
+                val hue = when (max) {
+                    r -> ((g - b) / d + (if (g < b) 6.0 else 0.0)) * 60.0
+                    g -> ((b - r) / d + 2.0) * 60.0
+                    else -> ((r - g) / d + 4.0) * 60.0
+                }
+                val idx = (((hue % 360.0) + 360.0) % 360.0 / 10.0).toInt().coerceIn(0, 35)
+                val lumBoost = 1.0 - abs(l - 0.52)
+                val weight = (s * s) * lumBoost
+                bucketWeight[idx] += weight
+                bucketR[idx] += r * weight
+                bucketG[idx] += g * weight
+                bucketB[idx] += b * weight
+            }
+            x += stepX
+        }
+        y += stepY
+    }
+
+    var bestIdx = -1
+    var bestWeight = 0.0
+    for (i in 0 until 36) {
+        if (bucketWeight[i] > bestWeight) {
+            bestWeight = bucketWeight[i]
+            bestIdx = i
+        }
+    }
+
+    val (rr, gg, bb) = if (bestIdx >= 0 && bestWeight > 0.0) {
+        Triple(bucketR[bestIdx] / bestWeight, bucketG[bestIdx] / bestWeight, bucketB[bestIdx] / bestWeight)
+    } else if (fallbackCount > 0) {
+        Triple(fallbackR / fallbackCount, fallbackG / fallbackCount, fallbackB / fallbackCount)
+    } else {
+        return@runCatching null
+    }
+
+    val ri = (rr.coerceIn(0.0, 1.0) * 255.0).toInt()
+    val gi = (gg.coerceIn(0.0, 1.0) * 255.0).toInt()
+    val bi = (bb.coerceIn(0.0, 1.0) * 255.0).toInt()
+    (0xFFL shl 24) or (ri.toLong() shl 16) or (gi.toLong() shl 8) or bi.toLong()
+}.getOrNull()
 
 fun loadDesktopWallpaperBitmap(path: String): ImageBitmap? = runCatching {
     val file = File(path)
@@ -129,10 +217,105 @@ object DesktopColorSchemeGenerator {
         theme: DesktopLumixTheme,
         effectiveDark: Boolean,
         windowsAccentColor: Long,
-    ): ColorScheme = when {
-        !theme.isExpressiveMaterialYou && theme.isSystemPreset -> classicNeutralColorScheme(effectiveDark)
-        theme.isDynamic -> fixedColorScheme(windowsAccentColor, effectiveDark)
-        else -> fixedColorScheme(theme.seedColor, effectiveDark)
+        useMonet: Boolean = false,
+        voidBlackEnabled: Boolean = false,
+    ): ColorScheme {
+        val base = when {
+            // Dynamic palette from OS accent or user-selected wallpaper image
+            useMonet -> fixedColorScheme(windowsAccentColor, effectiveDark)
+            // Standard Lumix default theme (switches cleanly between exact Light & Dark tokens)
+            theme.id == DesktopSystemThemes.systemAuto.id ||
+                theme.id == DesktopSystemThemes.lumixDark.id ||
+                theme.id == DesktopSystemThemes.lumixLight.id ||
+                theme.id == DesktopSystemThemes.voidBlack.id ->
+                fromTokens(
+                    if (effectiveDark) DesktopSystemThemes.lumixDark.tokens!! else DesktopSystemThemes.lumixLight.tokens!!,
+                    effectiveDark,
+                )
+            // Colorful / Atmospheric theme matching its native polarity: use exact HEX tokens
+            theme.tokens != null && theme.isDark == effectiveDark ->
+                fromTokens(theme.tokens, effectiveDark)
+            // Colorful / Atmospheric theme in the opposite polarity (e.g. LIGHT variation of Scarlet / Cobalt / Jade!)
+            theme.tokens != null ->
+                fixedColorScheme(theme.tokens.accent, effectiveDark)
+            else -> fixedColorScheme(theme.seedColor, effectiveDark)
+        }
+
+        // Dedicated OLED Void Black override (only applies when effective mode is dark)
+        return if (voidBlackEnabled && effectiveDark) {
+            base.copy(
+                background = Color(0xFF000000),
+                surface = Color(0xFF000000),
+                surfaceContainerLowest = Color(0xFF000000),
+                surfaceContainerLow = Color(0xFF0B0D12),
+                surfaceContainer = Color(0xFF0B0D12),
+                surfaceContainerHigh = Color(0xFF141720),
+                surfaceContainerHighest = Color(0xFF1C212E),
+                outline = Color(0xFF232836),
+                outlineVariant = Color(0xFF232836),
+            )
+        } else {
+            base
+        }
+    }
+
+    fun fromTokens(t: DesktopThemeTokens, isDark: Boolean): ColorScheme {
+        val bg = Color(t.bg)
+        val surface = Color(t.surface)
+        val surfaceAlt = Color(t.surfaceAlt)
+        val border = Color(t.border)
+        val textPrimary = Color(t.textPrimary)
+        val textSecondary = Color(t.textSecondary)
+        val accent = Color(t.accent)
+        val onAccent = Color(t.onAccent)
+        val error = Color(t.error)
+        val connected = Color(t.connected)
+
+        val primaryContainer = lerp(surface, accent, if (isDark) 0.24f else 0.16f)
+        val onPrimaryContainer = if (isDark) lerp(accent, Color.White, 0.55f) else lerp(accent, Color.Black, 0.35f)
+        val secondary = lerp(accent, textSecondary, 0.45f)
+        val tertiaryContainer = lerp(surface, connected, if (isDark) 0.22f else 0.15f)
+        val onTertiaryContainer = if (isDark) lerp(connected, Color.White, 0.50f) else lerp(connected, Color.Black, 0.40f)
+        val errorContainer = lerp(surface, error, if (isDark) 0.25f else 0.14f)
+        val onErrorContainer = if (isDark) lerp(error, Color.White, 0.45f) else lerp(error, Color.Black, 0.35f)
+
+        return if (isDark) {
+            darkColorScheme(
+                primary = accent, onPrimary = onAccent,
+                primaryContainer = primaryContainer, onPrimaryContainer = onPrimaryContainer,
+                secondary = secondary, onSecondary = onAccent,
+                secondaryContainer = surfaceAlt, onSecondaryContainer = textPrimary,
+                tertiary = connected, onTertiary = Color(0xFF042014),
+                tertiaryContainer = tertiaryContainer, onTertiaryContainer = onTertiaryContainer,
+                error = error, onError = Color.White,
+                errorContainer = errorContainer, onErrorContainer = onErrorContainer,
+                background = bg, onBackground = textPrimary,
+                surface = bg, onSurface = textPrimary,
+                surfaceVariant = surfaceAlt, onSurfaceVariant = textSecondary,
+                outline = border, outlineVariant = border,
+                surfaceContainerLowest = bg, surfaceContainerLow = surface,
+                surfaceContainer = surface, surfaceContainerHigh = surfaceAlt,
+                surfaceContainerHighest = lerp(surfaceAlt, border, 0.45f),
+            )
+        } else {
+            lightColorScheme(
+                primary = accent, onPrimary = onAccent,
+                primaryContainer = primaryContainer, onPrimaryContainer = onPrimaryContainer,
+                secondary = secondary, onSecondary = Color.White,
+                secondaryContainer = surfaceAlt, onSecondaryContainer = textPrimary,
+                tertiary = connected, onTertiary = Color.White,
+                tertiaryContainer = tertiaryContainer, onTertiaryContainer = onTertiaryContainer,
+                error = error, onError = Color.White,
+                errorContainer = errorContainer, onErrorContainer = onErrorContainer,
+                background = bg, onBackground = textPrimary,
+                surface = bg, onSurface = textPrimary,
+                surfaceVariant = surfaceAlt, onSurfaceVariant = textSecondary,
+                outline = border, outlineVariant = border,
+                surfaceContainerLowest = surface, surfaceContainerLow = surface,
+                surfaceContainer = surface, surfaceContainerHigh = surfaceAlt,
+                surfaceContainerHighest = lerp(surfaceAlt, border, 0.45f),
+            )
+        }
     }
 
     fun classicNeutralColorScheme(isDark: Boolean): ColorScheme = if (isDark) {
@@ -316,19 +499,39 @@ object DesktopColorSchemeGenerator {
 @Composable
 fun LumixDesktopTheme(
     activeTheme: DesktopLumixTheme = DesktopSystemThemes.materialYouSystem,
+    appearanceMode: DesktopAppearanceMode = DesktopAppearanceMode.SYSTEM,
+    voidBlackEnabled: Boolean = false,
+    useMonet: Boolean = false,
+    dynamicSource: DesktopDynamicSource = DesktopDynamicSource.OS_ACCENT,
+    dynamicWallpaperPath: String? = null,
+    appLanguage: DesktopAppLanguage = DesktopAppLanguage.RU,
     wallpaperPath: String? = null,
     wallpaperAlpha: Float = 0.22f,
     content: @Composable () -> Unit,
 ) {
     val windowsDark = remember { WindowsSystemThemeReader.isWindowsDarkMode() }
-    val windowsAccent = remember { WindowsSystemThemeReader.readWindowsAccentColor() }
-    val effectiveDark = if (activeTheme.followSystemDark) windowsDark else activeTheme.isDark
+    val osAccent = remember { WindowsSystemThemeReader.readWindowsAccentColor() }
+    val imageSeed = remember(dynamicWallpaperPath, wallpaperPath) {
+        val path = dynamicWallpaperPath ?: wallpaperPath
+        path?.let(::extractDesktopSeedColorFromImage)
+    }
+    val dynamicSeed = when (dynamicSource) {
+        DesktopDynamicSource.WALLPAPER_IMAGE -> imageSeed ?: osAccent
+        DesktopDynamicSource.OS_ACCENT -> osAccent
+    }
+    val effectiveDark = when (appearanceMode) {
+        DesktopAppearanceMode.SYSTEM -> windowsDark
+        DesktopAppearanceMode.LIGHT -> false
+        DesktopAppearanceMode.DARK -> true
+    }
 
-    val colorScheme = remember(activeTheme, effectiveDark, windowsAccent) {
+    val colorScheme = remember(activeTheme, effectiveDark, dynamicSeed, useMonet, voidBlackEnabled) {
         DesktopColorSchemeGenerator.resolveColorScheme(
             theme = activeTheme,
             effectiveDark = effectiveDark,
-            windowsAccentColor = windowsAccent,
+            windowsAccentColor = dynamicSeed,
+            useMonet = useMonet,
+            voidBlackEnabled = voidBlackEnabled,
         )
     }
 
@@ -338,17 +541,21 @@ fun LumixDesktopTheme(
 
     val shapes = if (activeTheme.isExpressiveMaterialYou) ExpressiveShapes else ClassicShapes
     val extendedColors = if (effectiveDark) DarkDesktopExtendedColors else LightDesktopExtendedColors
+    val layoutDir = if (appLanguage.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
     CompositionLocalProvider(
         LocalIsExpressiveStyle provides activeTheme.isExpressiveMaterialYou,
-        LocalIsMonetActive provides activeTheme.isDynamic,
+        LocalIsMonetActive provides useMonet,
         LocalHasWallpaper provides (wallpaperBitmap != null),
         LocalDesktopExtendedColors provides extendedColors,
+        LocalLayoutDirection provides layoutDir,
+        LocalDesktopStrings provides desktopStringsFor(appLanguage),
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
             shapes = shapes,
         ) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -368,6 +575,7 @@ fun LumixDesktopTheme(
                     )
                 }
                 content()
+            }
             }
         }
     }

@@ -53,8 +53,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import app.querr.lumix.ui.components.LumixFloatingToastHost
+import app.querr.lumix.ui.components.rememberLumixToastState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -97,6 +97,21 @@ import androidx.compose.ui.graphics.asImageBitmap
 import app.querr.lumix.core.common.LumixDeepLinkCommand
 import app.querr.lumix.core.common.LumixDeepLinkParser
 import app.querr.lumix.core.network.QrCodeGenerator
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.rounded.WifiTethering
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import app.querr.lumix.ui.components.AirShareSendDialog
+import app.querr.lumix.ui.components.TactileCard
+import app.querr.lumix.ui.components.TactilePillShape
+import app.querr.lumix.ui.components.TactilePressable
+import app.querr.lumix.ui.components.TactileSquircleShape
 
 private sealed interface ServersTab {
     val title: String
@@ -118,7 +133,7 @@ fun ServersScreen(
     onOpenAddScreen: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val toastState = rememberLumixToastState()
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
 
@@ -131,7 +146,7 @@ fun ServersScreen(
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             if (event is DashboardEvent.ShowMessage) {
-                snackbarHostState.showSnackbar(event.message)
+                toastState.show(event.message)
             }
         }
     }
@@ -148,15 +163,30 @@ fun ServersScreen(
     }
 
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var sortByPing by rememberSaveable { mutableStateOf(false) }
+    var subCardExpanded by rememberSaveable { mutableStateOf(false) }
     var qrSharePayload by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var airSharePayload by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     val safeTabIndex = selectedTabIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
     val activeTab = tabs.getOrElse(safeTabIndex) { ServersTab.All }
 
-    val filteredItems = remember(uiState.profileItems, activeTab) {
-        when (activeTab) {
+    val filteredItems = remember(uiState.profileItems, activeTab, searchQuery, sortByPing) {
+        val base = when (activeTab) {
             ServersTab.All -> uiState.profileItems
             is ServersTab.Sub -> uiState.profileItems.filter { it.subscriptionId == activeTab.subscription.id }
             ServersTab.Manual -> uiState.profileItems.filter { it.subscriptionId == null }
+        }
+        val searched = if (searchQuery.isBlank()) {
+            base
+        } else {
+            val q = searchQuery.trim().lowercase()
+            base.filter { it.name.lowercase().contains(q) || it.subtitle.lowercase().contains(q) }
+        }
+        if (sortByPing) {
+            searched.sortedBy { it.latencyMs ?: Int.MAX_VALUE }
+        } else {
+            searched
         }
     }
 
@@ -164,15 +194,10 @@ fun ServersScreen(
 
     val scaffoldBg = if (LumixTheme.hasWallpaper) Color.Transparent else MaterialTheme.colorScheme.surface
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         contentWindowInsets = WindowInsets.statusBars,
         containerColor = scaffoldBg,
-        snackbarHost = {
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = 96.dp),
-            )
-        },
         topBar = {
             TopAppBar(
                 title = {
@@ -183,36 +208,50 @@ fun ServersScreen(
                     )
                 },
                 actions = {
-                    FilledTonalIconButton(
+                    TactilePressable(
                         onClick = { viewModel.onPingAll(activeSubId, autoSelectBest = false) },
                         enabled = !uiState.isPinging && filteredItems.isNotEmpty(),
+                        shape = RoundedCornerShape(14.dp),
+                        containerColor = LumixTheme.extendedColors.surfaceAlt,
+                        modifier = Modifier.size(40.dp),
                     ) {
-                        if (uiState.isPinging) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
+                        Box(modifier = Modifier.align(Alignment.Center)) {
+                            if (uiState.isPinging) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Speed,
+                                    contentDescription = "Пинг всех серверов",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    TactilePressable(
+                        onClick = onOpenAddScreen,
+                        shape = RoundedCornerShape(14.dp),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        borderColor = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Box(modifier = Modifier.align(Alignment.Center)) {
                             Icon(
-                                imageVector = Icons.Rounded.Speed,
-                                contentDescription = "Пинг всех серверов",
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = "Добавить",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(4.dp))
-
-                    FilledTonalIconButton(
-                        onClick = { viewModel.onPingAll(activeSubId, autoSelectBest = true) },
-                        enabled = !uiState.isPinging && filteredItems.isNotEmpty(),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = "Автовыбор лучшего узла",
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
@@ -231,66 +270,145 @@ fun ServersScreen(
                     ),
                 ),
         ) {
-            if (tabs.size > 1) {
-                Box(
+            // Search bar
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Поиск сервера или протокола…") },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Rounded.Clear, contentDescription = "Очистить", modifier = Modifier.size(18.dp))
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = TactileSquircleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+
+            // Single compact horizontally scrollable pill-chip filter row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEachIndexed { index, tab ->
+                    FilterChip(
+                        selected = index == safeTabIndex,
+                        onClick = { selectedTabIndex = index },
+                        shape = TactilePillShape,
+                        label = {
+                            Text(
+                                text = tab.title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    )
+                }
+                FilterChip(
+                    selected = sortByPing,
+                    onClick = { sortByPing = !sortByPing },
+                    shape = TactilePillShape,
+                    leadingIcon = {
+                        Icon(Icons.Rounded.Sort, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    label = { Text("По пингу") },
+                )
+            }
+
+            // Collapsible squircle subscription card
+            if (activeTab is ServersTab.Sub) {
+                val sub = activeTab.subscription
+                TactileCard(
+                    onClick = { subCardExpanded = !subCardExpanded },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface),
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .animateContentSize(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        ),
+                    contentPadding = PaddingValues(14.dp),
                 ) {
-                    PrimaryScrollableTabRow(
-                        selectedTabIndex = safeTabIndex,
-                        containerColor = Color.Transparent,
-                        edgePadding = 16.dp,
-                        divider = {},
-                    ) {
-                        tabs.forEachIndexed { index, tab ->
-                            Tab(
-                                selected = index == safeTabIndex,
-                                onClick = { selectedTabIndex = index },
-                                text = {
-                                    Text(
-                                        text = tab.title,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = sub.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "${filteredItems.size} серверов",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                imageVector = if (subCardExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (subCardExpanded) {
+                            SubscriptionSummaryCard(
+                                subscription = sub,
+                                isRefreshing = uiState.isRefreshing,
+                                onRefresh = { viewModel.onRefreshSubscription(sub.id) },
+                                onDelete = {
+                                    viewModel.onDeleteSubscription(sub.id)
+                                    selectedTabIndex = 0
                                 },
                             )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        qrSharePayload = "Подписка «${sub.name}»" to
+                                            LumixDeepLinkParser.buildImportUri(sub.url, sub.name)
+                                    },
+                                    shape = TactilePillShape,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Поделиться QR")
+                                }
+                                Button(
+                                    onClick = {
+                                        airSharePayload = Triple(sub.name, sub.url, "subscription")
+                                    },
+                                    shape = TactilePillShape,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(Icons.Rounded.WifiTethering, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("По воздуху")
+                                }
+                            }
                         }
                     }
                 }
-            }
-
-            if (activeTab is ServersTab.Sub) {
-                SubscriptionSummaryCard(
-                    subscription = activeTab.subscription,
-                    isRefreshing = uiState.isRefreshing,
-                    onRefresh = { viewModel.onRefreshSubscription(activeTab.subscription.id) },
-                    onDelete = {
-                        viewModel.onDeleteSubscription(activeTab.subscription.id)
-                        selectedTabIndex = 0
-                    },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    TextButton(
-                        onClick = {
-                            val sub = activeTab.subscription
-                            qrSharePayload = "Подписка «${sub.name}»" to
-                                LumixDeepLinkParser.buildImportUri(sub.url, sub.name)
-                        },
-                    ) {
-                        Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Поделиться QR")
-                    }
-                }
             } else {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
             }
 
             if (isListScrolled) {
@@ -395,6 +513,8 @@ fun ServersScreen(
             }
         }
     }
+    LumixFloatingToastHost(toastState = toastState)
+    }
 
     val activeQr = qrSharePayload
     if (activeQr != null) {
@@ -491,6 +611,19 @@ fun ServersScreen(
                             )
                         }
                     }
+                    Button(
+                        onClick = {
+                            val isSub = sourceUrl.startsWith("http", ignoreCase = true)
+                            qrSharePayload = null
+                            airSharePayload = Triple(activeQr.first, sourceUrl, if (isSub) "subscription" else "uri")
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Rounded.WifiTethering, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("По воздуху (Wi-Fi)")
+                    }
                     OutlinedButton(
                         onClick = {
                             val safeName = activeQr.first.replace(Regex("[^a-zA-Z0-9а-яА-Я._-]"), "_").take(40).ifBlank { "lumix_share" }
@@ -520,6 +653,16 @@ fun ServersScreen(
                     Text("Закрыть")
                 }
             },
+        )
+    }
+
+    val activeAir = airSharePayload
+    if (activeAir != null) {
+        AirShareSendDialog(
+            title = activeAir.first,
+            data = activeAir.second,
+            type = activeAir.third,
+            onDismiss = { airSharePayload = null },
         )
     }
 }

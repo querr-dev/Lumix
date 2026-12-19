@@ -124,90 +124,181 @@ data class DesktopTrafficStats(
 )
 
 @Serializable
+data class DesktopThemeTokens(
+    val bg: Long,
+    val surface: Long,
+    val surfaceAlt: Long,
+    val border: Long,
+    val textPrimary: Long,
+    val textSecondary: Long,
+    val accent: Long,
+    val onAccent: Long,
+    val connected: Long,
+    val connecting: Long,
+    val error: Long,
+)
+
+@Serializable
+enum class DesktopHomeLayoutStyle(val title: String, val description: String) {
+    CLASSIC("Классическая панель", "Кнопка слева, статус и таймер справа, панель сервера ниже"),
+    CENTER_BUTTON("Кнопка по центру", "Крупная тактильная кнопка по центру, статус и таймер ниже, скорость рядом с пингом"),
+    DOCK_MINIMAL("Кнопка в док-панели", "Минимализм: кнопка питания встроена в док, два компактных блока снизу"),
+}
+
+@Serializable
+enum class DesktopAppLanguage(val code: String, val nativeName: String, val isRtl: Boolean = false) {
+    RU("ru", "Русский", false),
+    EN("en", "English", false),
+    ZH("zh", "中文", false),
+    AR("ar", "العربية", true),
+}
+
+@Serializable
 data class DesktopLumixTheme(
     val id: String,
     val name: String,
+    val description: String = "",
     val isDynamic: Boolean = false,
     val seedColor: Long = DEFAULT_SEED_COLOR,
     val isDark: Boolean = true,
     val followSystemDark: Boolean = false,
     val isExpressiveMaterialYou: Boolean = true,
+    val tokens: DesktopThemeTokens? = null,
     val wallpaperPath: String? = null,
     val wallpaperAlpha: Float = 0.22f,
     val isSystemPreset: Boolean = false,
 ) {
     companion object {
-        const val DEFAULT_SEED_COLOR: Long = 0xFF4355B9L
-        const val DEFAULT_THEME_ID: String = "material_you_system"
+        const val DEFAULT_SEED_COLOR: Long = 0xFF7C5CFFL
+        const val DEFAULT_THEME_ID: String = "sys_system"
     }
 }
 
 object DesktopSystemThemes {
-    val materialYouSystem = DesktopLumixTheme(
-        id = "material_you_system",
-        name = "Material You (Системная)",
-        isDynamic = true,
-        isDark = true,
-        followSystemDark = true,
-        isExpressiveMaterialYou = true,
-        isSystemPreset = true,
-    )
-    val materialYouDark = DesktopLumixTheme(
-        id = "material_you_dark",
-        name = "Material You (Тёмная)",
-        isDynamic = true,
-        isDark = true,
-        followSystemDark = false,
-        isExpressiveMaterialYou = true,
-        isSystemPreset = true,
-    )
-    val materialYouLight = DesktopLumixTheme(
-        id = "material_you_light",
-        name = "Material You (Светлая)",
-        isDynamic = true,
-        isDark = false,
-        followSystemDark = false,
-        isExpressiveMaterialYou = true,
-        isSystemPreset = true,
-    )
-    val classicSystem = DesktopLumixTheme(
-        id = "classic_system",
+    val systemAuto = DesktopLumixTheme(
+        id = "sys_system",
         name = "Системная",
+        description = "Автоматически переключается между Lumix Light и Lumix Dark",
         isDynamic = false,
         isDark = true,
         followSystemDark = true,
-        isExpressiveMaterialYou = false,
+        isExpressiveMaterialYou = true,
         isSystemPreset = true,
     )
-    val classicDark = DesktopLumixTheme(
-        id = "classic_dark",
-        name = "Тёмная",
-        isDynamic = false,
-        isDark = true,
-        followSystemDark = false,
-        isExpressiveMaterialYou = false,
-        isSystemPreset = true,
+    val lumixLight = DesktopLumixTheme(
+        id = "sys_lumix_light", name = "Lumix Light", description = "Фирменная светлая для дневного использования",
+        isDark = false, seedColor = 0xFF4F46E5L, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFFF3F5F9L, 0xFFFFFFFFL, 0xFFE8ECF4L, 0xFFD7DFECL, 0xFF101623L, 0xFF5B667AL, 0xFF4F46E5L, 0xFFFFFFFFL, 0xFF10B981L, 0xFFF59E0BL, 0xFFEF4444L),
     )
-    val classicLight = DesktopLumixTheme(
-        id = "classic_light",
-        name = "Светлая",
-        isDynamic = false,
-        isDark = false,
-        followSystemDark = false,
-        isExpressiveMaterialYou = false,
-        isSystemPreset = true,
+    val lumixDark = DesktopLumixTheme(
+        id = "sys_lumix_dark", name = "Lumix Dark", description = "Фирменная тёмная по умолчанию",
+        isDark = true, seedColor = 0xFF7C5CFFL, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF0F1117L, 0xFF181B24L, 0xFF212635L, 0xFF2B3142L, 0xFFF1F5F9L, 0xFF94A3B8L, 0xFF7C5CFFL, 0xFFFFFFFFL, 0xFF22C55EL, 0xFFF59E0BL, 0xFFEF4444L),
     )
+    val voidBlack = DesktopLumixTheme(
+        id = "sys_void_black", name = "Void Black", description = "Чистый чёрный #000000 для OLED-экранов",
+        isDark = true, seedColor = 0xFF7C5CFFL, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF000000L, 0xFF0B0D12L, 0xFF141720L, 0xFF232836L, 0xFFF5F7FAL, 0xFF8B95A7L, 0xFF7C5CFFL, 0xFFFFFFFFL, 0xFF22C55EL, 0xFFF59E0BL, 0xFFEF4444L),
+    )
+    val scarlet = DesktopLumixTheme(
+        id = "sys_scarlet", name = "Scarlet", description = "Тёмный фон с красно-алым акцентом",
+        isDark = true, seedColor = 0xFFEF4444L, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF140B0DL, 0xFF201215L, 0xFF2B181CL, 0xFF3D2227L, 0xFFFDF2F4L, 0xFFB9979DL, 0xFFEF4444L, 0xFFFFFFFFL, 0xFF22C55EL, 0xFFF59E0BL, 0xFFFB7185L),
+    )
+    val ultraviolet = DesktopLumixTheme(
+        id = "sys_ultraviolet", name = "Ultraviolet", description = "Глубокий тёмно-фиолетовый с ярким акцентом",
+        isDark = true, seedColor = 0xFFA855F7L, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF110B1BL, 0xFF1C132BL, 0xFF261A3AL, 0xFF372652L, 0xFFF6F2FFL, 0xFFA89AC4L, 0xFFA855F7L, 0xFFFFFFFFL, 0xFF34D399L, 0xFFFBBF24L, 0xFFF43F5EL),
+    )
+    val cobalt = DesktopLumixTheme(
+        id = "sys_cobalt", name = "Cobalt", description = "Тёмно-синий с голубым акцентом",
+        isDark = true, seedColor = 0xFF3B82F6L, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF0B1220L, 0xFF131E33L, 0xFF1B2A47L, 0xFF273B61L, 0xFFEFF6FFL, 0xFF93ACC9L, 0xFF3B82F6L, 0xFFFFFFFFL, 0xFF22C55EL, 0xFFF59E0BL, 0xFFEF4444L),
+    )
+    val jade = DesktopLumixTheme(
+        id = "sys_jade", name = "Jade", description = "Тёмный с изумрудно-зелёным акцентом",
+        isDark = true, seedColor = 0xFF10B981L, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF0A1512L, 0xFF11221DL, 0xFF183029L, 0xFF23453BL, 0xFFECFDF5L, 0xFF8DB3A5L, 0xFF10B981L, 0xFF06281CL, 0xFF34D399L, 0xFFFBBF24L, 0xFFF43F5EL),
+    )
+    val velvetRose = DesktopLumixTheme(
+        id = "sys_velvet_rose", name = "Velvet Rose", description = "Тёмный бордово-сливовый с розовым акцентом",
+        isDark = true, seedColor = 0xFFEC4899L, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF160C12L, 0xFF24141DL, 0xFF301B27L, 0xFF442737L, 0xFFFFF1F6L, 0xFFBC96AAL, 0xFFEC4899L, 0xFFFFFFFFL, 0xFF34D399L, 0xFFFBBF24L, 0xFFFB7185L),
+    )
+    val solar = DesktopLumixTheme(
+        id = "sys_solar", name = "Solar", description = "Тёплый тёмный с янтарно-оранжевым акцентом",
+        isDark = true, seedColor = 0xFFF59E0BL, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF161009L, 0xFF241A0FL, 0xFF312314L, 0xFF47331EL, 0xFFFFF8EBL, 0xFFBFA88BL, 0xFFF59E0BL, 0xFF1F1304L, 0xFF4ADE80L, 0xFFFBBF24L, 0xFFF87171L),
+    )
+    val nocturne = DesktopLumixTheme(
+        id = "sys_nocturne", name = "Nocturne", description = "Сумрачные фиолетовые тона",
+        isDark = true, seedColor = 0xFFB58BFFL, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF191A24L, 0xFF232533L, 0xFF2C2F40L, 0xFF3C4057L, 0xFFF0EFF7L, 0xFF9A98B5L, 0xFFB58BFFL, 0xFF1B102EL, 0xFF4ADE80L, 0xFFFBBF24L, 0xFFFF6B8AL),
+    )
+    val softHaze = DesktopLumixTheme(
+        id = "sys_soft_haze", name = "Soft Haze", description = "Мягкие пастельные акценты на приглушённом фоне",
+        isDark = true, seedColor = 0xFFC3A6F9L, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF1C1B29L, 0xFF262538L, 0xFF313048L, 0xFF43415FL, 0xFFECEAF6L, 0xFFA3A0C2L, 0xFFC3A6F9L, 0xFF1E1630L, 0xFF94E2B8L, 0xFFF9DCA4L, 0xFFF38BA8L),
+    )
+    val arctic = DesktopLumixTheme(
+        id = "sys_arctic", name = "Arctic", description = "Холодный северный серо-синий",
+        isDark = true, seedColor = 0xFF7DC4D9L, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF1E242EL, 0xFF28303DL, 0xFF333D4EL, 0xFF455268L, 0xFFE8EFF7L, 0xFF99AABFL, 0xFF7DC4D9L, 0xFF0E242BL, 0xFF8FBC8FL, 0xFFE5C77BL, 0xFFD4727AL),
+    )
+    val steel = DesktopLumixTheme(
+        id = "sys_steel", name = "Steel", description = "Строгий графит и спокойный синий",
+        isDark = true, seedColor = 0xFF58A6FFL, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF0E1116L, 0xFF171B22L, 0xFF202630L, 0xFF303846L, 0xFFE6EDF5L, 0xFF8B98ABL, 0xFF58A6FFL, 0xFF09192CL, 0xFF3FB950L, 0xFFD29922L, 0xFFF85149L),
+    )
+    val espresso = DesktopLumixTheme(
+        id = "sys_espresso", name = "Espresso", description = "Тёплый кофейный ретро-контраст",
+        isDark = true, seedColor = 0xFFE0A458L, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF1B1715L, 0xFF27211EL, 0xFF342C28L, 0xFF4A3E38L, 0xFFF3E9DCL, 0xFFB09D8BL, 0xFFE0A458L, 0xFF211507L, 0xFF98B86AL, 0xFFF0B95BL, 0xFFDF6A5AL),
+    )
+    val skyline = DesktopLumixTheme(
+        id = "sys_skyline", name = "Skyline", description = "Ночной синий с неоновыми акцентами",
+        isDark = true, seedColor = 0xFF70A1FFL, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF121521L, 0xFF1B2033L, 0xFF242B42L, 0xFF343E5EL, 0xFFDCE4F8L, 0xFF8D9BC2L, 0xFF70A1FFL, 0xFF0B1730L, 0xFF56E0B4L, 0xFFFFD166L, 0xFFFF6B8BL),
+    )
+    val neonBerry = DesktopLumixTheme(
+        id = "sys_neon_berry", name = "Neon Berry", description = "Контрастный тёмный с малиновым акцентом",
+        isDark = true, seedColor = 0xFFFF3D7FL, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF151417L, 0xFF211F25L, 0xFF2D2932L, 0xFF403A47L, 0xFFF5F2F7L, 0xFFA69EADL, 0xFFFF3D7FL, 0xFFFFFFFFL, 0xFF7CE065L, 0xFFFFC857L, 0xFFFF5C5CL),
+    )
+    val lagoon = DesktopLumixTheme(
+        id = "sys_lagoon", name = "Lagoon", description = "Глубокие бирюзовые тона",
+        isDark = true, seedColor = 0xFF22B8CFL, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF071E24L, 0xFF0D2C34L, 0xFF143B46L, 0xFF1F515FL, 0xFFE2F4F7L, 0xFF82B2BDL, 0xFF22B8CFL, 0xFF042026L, 0xFF38D9A9L, 0xFFFCC419L, 0xFFFF6B6BL),
+    )
+    val twilight = DesktopLumixTheme(
+        id = "sys_twilight", name = "Twilight", description = "Мягкий приглушённый сливовый",
+        isDark = true, seedColor = 0xFFCF95B8L, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF181421L, 0xFF231E30L, 0xFF2F2840L, 0xFF433A5AL, 0xFFEFEBF5L, 0xFFA197B5L, 0xFFCF95B8L, 0xFF24111DL, 0xFF6CCFB5L, 0xFFE8BC80L, 0xFFE06C82L),
+    )
+
+    // Legacy aliases (Monet is strictly hidden on Desktop; falls back to Lumix Dark/Light)
+    val materialYouSystem: DesktopLumixTheme get() = systemAuto
+    val materialYouDark: DesktopLumixTheme get() = lumixDark
+    val materialYouLight: DesktopLumixTheme get() = lumixLight
+    val classicSystem: DesktopLumixTheme get() = systemAuto
+    val classicDark: DesktopLumixTheme get() = lumixDark
+    val classicLight: DesktopLumixTheme get() = lumixLight
 
     val all: List<DesktopLumixTheme> = listOf(
-        materialYouSystem,
-        materialYouDark,
-        materialYouLight,
-        classicSystem,
-        classicDark,
-        classicLight,
+        systemAuto,
+        lumixLight, lumixDark, voidBlack,
+        scarlet, ultraviolet, cobalt, jade, velvetRose, solar,
+        nocturne, softHaze, arctic, steel, espresso, skyline,
+        neonBerry, lagoon, twilight,
     )
 
-    fun findById(id: String): DesktopLumixTheme? = all.firstOrNull { it.id == id }
+    fun findById(id: String): DesktopLumixTheme? = when (id) {
+        "material_you_system", "classic_system", "sys_system" -> systemAuto
+        "material_you_dark", "classic_dark", "sys_monet_dark", "sys_lumix_dark" -> lumixDark
+        "material_you_light", "classic_light", "sys_monet_light", "sys_lumix_light" -> lumixLight
+        "sys_monet_amoled", "sys_void_black" -> voidBlack
+        else -> all.firstOrNull { it.id == id }
+    }
 }
 
 @Serializable
@@ -285,6 +376,19 @@ data class DesktopServerProfile(
 }
 
 @Serializable
+enum class DesktopAppearanceMode {
+    SYSTEM,
+    LIGHT,
+    DARK,
+}
+
+@Serializable
+enum class DesktopDynamicSource(val title: String) {
+    OS_ACCENT("Акцент ОС"),
+    WALLPAPER_IMAGE("Из изображения"),
+}
+
+@Serializable
 data class DesktopSettings(
     val selectedProfileId: String? = null,
     val coreEngine: DesktopCoreEngine = DesktopCoreEngine.SING_BOX,
@@ -294,7 +398,17 @@ data class DesktopSettings(
     val excludedFromAutoSelect: Set<String> = emptySet(),
     val forceIncludedInAutoSelect: Set<String> = emptySet(),
     val activeThemeId: String = DesktopLumixTheme.DEFAULT_THEME_ID,
-    val useMonet: Boolean = true,
+    val appearanceMode: DesktopAppearanceMode = DesktopAppearanceMode.SYSTEM,
+    val voidBlackEnabled: Boolean = false,
+    val useMonet: Boolean = false,
+    val dynamicSource: DesktopDynamicSource = DesktopDynamicSource.OS_ACCENT,
+    val dynamicWallpaperPath: String? = null,
+    val homeLayoutStyle: DesktopHomeLayoutStyle = DesktopHomeLayoutStyle.CLASSIC,
+    val appLanguage: DesktopAppLanguage = DesktopAppLanguage.RU,
+    val onboardingCompleted: Boolean = false,
+    val killSwitchEnabled: Boolean = false,
+    val diagnosticsOptIn: Boolean = true,
+    val hapticsEnabled: Boolean = true,
     val customThemes: List<DesktopLumixTheme> = emptyList(),
     val globalWallpaperPath: String? = null,
     val globalWallpaperAlpha: Float = 0.22f,
@@ -315,7 +429,7 @@ data class DesktopSettings(
     val updateSubOnLaunch: Boolean = false,
     val connectOnAppOpen: Boolean = false,
     val subRequestTimeoutSeconds: Int = 7,
-    // Split Tunneling (Per-App .exe)
+    // Split Tunneling (Per-App)
     val splitTunnelApps: Set<String> = emptySet(),
     val splitTunnelAllowListMode: Boolean = true,
     // App Auto-Updates

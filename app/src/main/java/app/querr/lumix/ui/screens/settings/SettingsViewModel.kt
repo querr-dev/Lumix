@@ -14,7 +14,10 @@ import app.querr.lumix.core.update.AppUpdateManager
 import app.querr.lumix.core.update.AppUpdateState
 import app.querr.lumix.data.local.datastore.LumixSettings
 import app.querr.lumix.data.local.datastore.PingType
+import app.querr.lumix.data.local.datastore.SettingsDataStore
 import app.querr.lumix.data.local.datastore.ThemeMode
+import app.querr.lumix.domain.model.AppLanguage
+import app.querr.lumix.domain.model.RoutingMode
 import app.querr.lumix.domain.repository.LumixRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,10 +40,35 @@ data class InstalledAppInfo(
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: LumixRepository,
+    private val settingsDataStore: SettingsDataStore,
     private val deviceIdentityProvider: DeviceIdentityProvider,
     private val appUpdateManager: AppUpdateManager,
     private val themeManager: app.querr.lumix.ui.theme.ThemeManager,
 ) : ViewModel() {
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsDataStore.setHapticsEnabled(enabled) }
+    }
+
+    fun setDiagnosticsOptIn(enabled: Boolean) {
+        viewModelScope.launch { settingsDataStore.setDiagnosticsOptIn(enabled) }
+    }
+
+    fun setKillSwitchEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsDataStore.setKillSwitchEnabled(enabled) }
+    }
+
+    fun setAppLanguage(language: AppLanguage) {
+        viewModelScope.launch { settingsDataStore.setAppLanguage(language) }
+    }
+
+    fun setRoutingMode(mode: RoutingMode) {
+        viewModelScope.launch { repository.setRoutingMode(mode) }
+    }
+
+    fun replayOnboarding() {
+        viewModelScope.launch { settingsDataStore.setOnboardingCompleted(false) }
+    }
 
     fun setTvThemeMode(mode: app.querr.lumix.ui.tv.TvThemeMode) {
         viewModelScope.launch { themeManager.selectTheme(mode.themeId) }

@@ -192,6 +192,8 @@ fun LumixNavGraph(
             }
         }
 
+        val dashboardState by sharedDashboardViewModel.uiState.collectAsStateWithLifecycle()
+
         AnimatedVisibility(
             visible = currentDockTab != null,
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -206,6 +208,14 @@ fun LumixNavGraph(
             LumixBottomNavigation(
                 selectedTab = currentDockTab ?: DockTab.HOME,
                 onTabSelected = ::navigateToDockTab,
+                vpnState = dashboardState.vpnState,
+                onToggleConnection = {
+                    if (dashboardState.selectedProfile == null) {
+                        navigateToDockTab(DockTab.SERVERS)
+                    } else {
+                        sharedDashboardViewModel.onToggleConnection()
+                    }
+                },
             )
         }
     }

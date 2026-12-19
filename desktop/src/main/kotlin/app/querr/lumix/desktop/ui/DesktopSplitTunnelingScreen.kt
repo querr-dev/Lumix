@@ -71,19 +71,23 @@ fun DesktopSplitTunnelingScreen(
         else merged.filter { it.contains(searchQuery, ignoreCase = true) }
     }
 
+    val s = LumixDesktopStrings
+    val isEn = s === DesktopStringsEn
+    val isZh = s === DesktopStringsZh
+    val isAr = s === DesktopStringsAr
     Scaffold(
         containerColor = if (LumixDesktopStyle.hasWallpaper) Color.Transparent else MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text("Раздельное туннелирование", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(s.splitTunneling, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = s.back)
                     }
                 },
                 actions = {
                     IconButton(onClick = { runningProcesses = loadRunningProcesses() }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Обновить процессы")
+                        Icon(Icons.Rounded.Refresh, contentDescription = s.refresh)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -97,20 +101,12 @@ fun DesktopSplitTunnelingScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = allowListMode,
-                    onClick = { onAllowListModeChange(true) },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    label = { Text("Только выбранные", style = MaterialTheme.typography.labelMedium, maxLines = 1) },
-                )
-                SegmentedButton(
-                    selected = !allowListMode,
-                    onClick = { onAllowListModeChange(false) },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    label = { Text("Исключить выбранные", style = MaterialTheme.typography.labelMedium, maxLines = 1) },
-                )
-            }
+            SegmentedPillControl(
+                items = listOf(true, false),
+                selectedItem = allowListMode,
+                itemLabel = { if (it) s.splitTunnelOnlySelected else s.splitTunnelExclude },
+                onItemSelected = onAllowListModeChange,
+            )
 
             // Manual process input
             Row(
@@ -122,13 +118,18 @@ fun DesktopSplitTunnelingScreen(
                     value = manualExe,
                     onValueChange = { manualExe = it },
                     placeholder = {
-                        Text(
-                            when {
-                                DesktopPlatform.isMacOs -> "Добавить вручную (например, Safari)"
-                                DesktopPlatform.isLinux -> "Добавить вручную (например, firefox)"
-                                else -> "Добавить вручную (например, game.exe)"
-                            },
-                        )
+                        val example = when {
+                            DesktopPlatform.isMacOs -> "Safari"
+                            DesktopPlatform.isLinux -> "firefox"
+                            else -> "game.exe"
+                        }
+                        val ph = when {
+                            isEn -> "Add manually (e.g. $example)"
+                            isZh -> "手动添加（例如 $example）"
+                            isAr -> "إضافة يدوياً (مثل $example)"
+                            else -> "Добавить вручную (например, $example)"
+                        }
+                        Text(ph)
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
@@ -144,22 +145,36 @@ fun DesktopSplitTunnelingScreen(
                     },
                     modifier = Modifier.size(48.dp),
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Добавить")
+                    Icon(Icons.Rounded.Add, contentDescription = s.add)
                 }
             }
 
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Поиск процесса…") },
+                placeholder = {
+                    val searchPh = when {
+                        isEn -> "Search processes…"
+                        isZh -> "搜索进程…"
+                        isAr -> "البحث عن عملية…"
+                        else -> "Поиск процесса…"
+                    }
+                    Text(searchPh)
+                },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            val selectedHint = when {
+                isEn -> "Selected: ${selectedApps.size} · Active in \"${s.routingApps}\" routing mode"
+                isZh -> "已选：${selectedApps.size} · 仅在「${s.routingApps}」路由模式下生效"
+                isAr -> "المحدد: ${selectedApps.size} · يعمل في وضع «${s.routingApps}»"
+                else -> "Выбрано: ${selectedApps.size} · Работает при режиме маршрутизации «${s.routingApps}»"
+            }
             Text(
-                text = "Выбрано: ${selectedApps.size} · Работает при режиме маршрутизации «Приложения»",
+                text = selectedHint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp),

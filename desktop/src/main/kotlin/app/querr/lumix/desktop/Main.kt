@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -456,11 +457,17 @@ fun main(args: Array<String>) {
             },
         ) {
             window.minimumSize = Dimension(380, 680)
-            LumixDesktopApp(
-                viewModel = viewModel,
-                singBoxPath = singBoxPath,
-                xrayPath = xrayPath,
-            )
+            val reduceMotion = remember { app.querr.lumix.desktop.ui.detectDesktopReduceMotion() }
+            val tileAnimsEnabled = isWindowVisible && !windowState.isMinimized && !reduceMotion
+            CompositionLocalProvider(
+                app.querr.lumix.desktop.ui.LocalTileAnimationsEnabled provides tileAnimsEnabled,
+            ) {
+                LumixDesktopApp(
+                    viewModel = viewModel,
+                    singBoxPath = singBoxPath,
+                    xrayPath = xrayPath,
+                )
+            }
         }
     }
 }

@@ -51,8 +51,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import app.querr.lumix.ui.components.AppleSlider
+import app.querr.lumix.ui.components.AppleSwitch
+import app.querr.lumix.ui.components.LumixFloatingToastHost
+import app.querr.lumix.ui.components.rememberLumixToastState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -106,7 +108,7 @@ fun ThemeEditorScreen(
     viewModel: ThemeViewModel = hiltViewModel(),
 ) {
     val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val toastState = rememberLumixToastState()
     val existing = remember(editingThemeId, snapshot.customThemes) {
         editingThemeId?.let { id -> snapshot.customThemes.firstOrNull { it.id == id } }
     }
@@ -209,16 +211,16 @@ fun ThemeEditorScreen(
     }
 
     LaunchedEffect(Unit) {
-        viewModel.messages.collect { msg -> snackbarHostState.showSnackbar(msg) }
+        viewModel.messages.collect { msg -> toastState.show(msg) }
     }
 
     val scaffoldBg = if (LumixTheme.hasWallpaper) Color.Transparent else MaterialTheme.colorScheme.surface
     val cardCorner = if (LumixTheme.isExpressive) 24.dp else 12.dp
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         containerColor = scaffoldBg,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(if (existing != null) "Редактировать тему" else "Новая тема") },
@@ -446,7 +448,7 @@ fun ThemeEditorScreen(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        Slider(
+                        AppleSlider(
                             value = wallpaperAlpha,
                             onValueChange = { wallpaperAlpha = it },
                             valueRange = 0.08f..0.60f,
@@ -471,6 +473,8 @@ fun ThemeEditorScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
         }
+    }
+    LumixFloatingToastHost(toastState = toastState)
     }
 }
 
@@ -667,6 +671,6 @@ private fun EditorSwitchRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        AppleSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

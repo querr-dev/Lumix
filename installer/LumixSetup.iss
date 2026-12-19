@@ -2,7 +2,7 @@
 ; Installs strictly to C:\Program Files\Querr\Lumix
 
 #define MyAppName "Lumix"
-#define MyAppVersion "1.0.2"
+#define MyAppVersion "2.0.0"
 #define MyAppPublisher "Querr"
 #define MyAppURL "https://github.com/querr-dev/Lumix"
 #define MyAppExeName "Lumix.exe"

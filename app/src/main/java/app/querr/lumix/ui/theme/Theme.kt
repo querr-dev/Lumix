@@ -13,33 +13,41 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import app.querr.lumix.domain.model.AppLanguage
+import app.querr.lumix.domain.model.HomeLayoutStyle
 import app.querr.lumix.domain.model.SystemThemes
 import app.querr.lumix.domain.model.LumixTheme as LumixThemeModel
 
 val ExpressiveShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(18.dp),
     large = RoundedCornerShape(24.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
 
 val ClassicShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(12.dp),
-    extraLarge = RoundedCornerShape(12.dp),
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(26.dp),
 )
 
-val LocalLumixExtendedColors = staticCompositionLocalOf { LightExtendedColors }
+val LocalLumixExtendedColors = staticCompositionLocalOf { DarkExtendedColors }
 val LocalIsExpressiveStyle = staticCompositionLocalOf { true }
-val LocalIsMonetActive = staticCompositionLocalOf { true }
+val LocalIsMonetActive = staticCompositionLocalOf { false }
 val LocalHasWallpaper = staticCompositionLocalOf { false }
+val LocalHapticsEnabled = staticCompositionLocalOf { true }
+val LocalHomeLayoutStyle = staticCompositionLocalOf { HomeLayoutStyle.CLASSIC }
+val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.RU }
 
 object LumixTheme {
     val extendedColors: LumixExtendedColors
@@ -61,32 +69,45 @@ object LumixTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalHasWallpaper.current
+
+    val hapticsEnabled: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalHapticsEnabled.current
+
+    val homeLayoutStyle: HomeLayoutStyle
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalHomeLayoutStyle.current
+
+    val language: AppLanguage
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalAppLanguage.current
 }
 
-/**
- * Root theme wrapper supporting:
- * - Material You Dynamic Color (Monet)
- * - Custom seed-generated palettes
- * - Strict classic neutral themes
- * - Switching between Material You Expressive UI and Classic Strict UI
- * - Edge-to-Edge system bar contrast synchronization
- */
 @Composable
 fun LumixTheme(
-    activeTheme: LumixThemeModel = SystemThemes.materialYouSystem,
+    activeTheme: LumixThemeModel = SystemThemes.systemAuto,
     hasWallpaper: Boolean = false,
+    hapticsEnabled: Boolean = true,
+    homeLayoutStyle: HomeLayoutStyle = HomeLayoutStyle.CLASSIC,
+    appLanguage: AppLanguage = AppLanguage.RU,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
     val systemDark = isSystemInDarkTheme()
     val effectiveDark = if (activeTheme.followSystemDark) systemDark else activeTheme.isDark
+    val effectiveMonet = activeTheme.isDynamic && ColorSchemeGenerator.isMonetSupported()
 
     val colorScheme = remember(
         activeTheme.id,
         activeTheme.isDynamic,
+        activeTheme.isAmoled,
         activeTheme.seedColor,
-        activeTheme.isExpressiveMaterialYou,
         effectiveDark,
+        configuration,
     ) {
         activeTheme.palette ?: ColorSchemeGenerator.resolveColorScheme(
             context = context,
@@ -95,8 +116,12 @@ fun LumixTheme(
         )
     }
 
-    val extendedColors = if (effectiveDark) DarkExtendedColors else LightExtendedColors
-    val shapes = if (activeTheme.isExpressiveMaterialYou) ExpressiveShapes else ClassicShapes
+    val extendedColors = remember(activeTheme.id, effectiveDark) {
+        ColorSchemeGenerator.resolveExtendedColors(
+            theme = activeTheme,
+            effectiveDark = effectiveDark,
+        )
+    }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -109,16 +134,23 @@ fun LumixTheme(
         }
     }
 
+    val layoutDir = if (appLanguage.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+
     CompositionLocalProvider(
         LocalLumixExtendedColors provides extendedColors,
-        LocalIsExpressiveStyle provides activeTheme.isExpressiveMaterialYou,
-        LocalIsMonetActive provides activeTheme.isDynamic,
+        LocalIsExpressiveStyle provides true,
+        LocalIsMonetActive provides effectiveMonet,
         LocalHasWallpaper provides hasWallpaper,
+        LocalHapticsEnabled provides hapticsEnabled,
+        LocalHomeLayoutStyle provides homeLayoutStyle,
+        LocalAppLanguage provides appLanguage,
+        LocalLumixStrings provides lumixStringsFor(appLanguage),
+        LocalLayoutDirection provides layoutDir,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = LumixTypography,
-            shapes = shapes,
+            shapes = ExpressiveShapes,
             content = content,
         )
     }

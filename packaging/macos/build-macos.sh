@@ -136,6 +136,7 @@ tell application "Finder"
     set arrangement of viewOptions to not arranged
     set icon size of viewOptions to 112
     set text size of viewOptions to 13
+    set background color of viewOptions to {63736, 63222, 65021}
     set background picture of viewOptions to file ".background:background.tiff"
     set position of item "Lumix.app" of container window to {175, 225}
     set position of item "Applications" of container window to {465, 225}

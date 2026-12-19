@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -62,8 +63,10 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import app.querr.lumix.domain.model.Subscription
@@ -209,24 +212,26 @@ fun ProfilesBottomSheet(
 
             if (tabs.size > 1) {
                 Spacer(modifier = Modifier.height(10.dp))
-                PrimaryScrollableTabRow(
-                    selectedTabIndex = safeTabIndex,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    edgePadding = 16.dp,
-                    divider = {},
-                ) {
-                    tabs.forEachIndexed { index, tab ->
-                        Tab(
-                            selected = index == safeTabIndex,
-                            onClick = { selectedTabIndex = index },
-                            text = {
-                                Text(
-                                    text = tab.title,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                        )
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    PrimaryScrollableTabRow(
+                        selectedTabIndex = safeTabIndex,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        edgePadding = 16.dp,
+                        divider = {},
+                    ) {
+                        tabs.forEachIndexed { index, tab ->
+                            Tab(
+                                selected = index == safeTabIndex,
+                                onClick = { selectedTabIndex = index },
+                                text = {
+                                    Text(
+                                        text = tab.title,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }

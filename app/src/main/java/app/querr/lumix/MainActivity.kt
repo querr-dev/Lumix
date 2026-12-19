@@ -19,6 +19,7 @@ import app.querr.lumix.data.local.datastore.SettingsDataStore
 import app.querr.lumix.ui.components.AppUpdateDialogHost
 import app.querr.lumix.ui.components.WallpaperBackground
 import app.querr.lumix.ui.navigation.LumixNavGraph
+import app.querr.lumix.ui.screens.onboarding.OnboardingScreen
 import app.querr.lumix.ui.theme.ActiveThemeSnapshot
 import app.querr.lumix.ui.theme.AppIconManager
 import app.querr.lumix.ui.theme.LumixTheme
@@ -65,6 +66,9 @@ class MainActivity : ComponentActivity() {
             LumixTheme(
                 activeTheme = themeSnapshot.activeTheme,
                 hasWallpaper = themeSnapshot.effectiveWallpaperPath != null,
+                hapticsEnabled = themeSnapshot.hapticsEnabled,
+                homeLayoutStyle = themeSnapshot.homeLayoutStyle,
+                appLanguage = themeSnapshot.appLanguage,
             ) {
                 WallpaperBackground(
                     wallpaperPath = themeSnapshot.effectiveWallpaperPath,
@@ -72,6 +76,17 @@ class MainActivity : ComponentActivity() {
                 ) {
                     if (isTvMode) {
                         TvAppShell()
+                    } else if (!themeSnapshot.onboardingCompleted) {
+                        OnboardingScreen(
+                            settingsDataStore = settingsDataStore,
+                            activeThemeId = themeSnapshot.activeTheme.id,
+                            activeLanguage = themeSnapshot.appLanguage,
+                            onImportRawPayload = { raw -> pendingDeepLink = raw },
+                            onOpenQrScanner = {
+                                lifecycleScope.launch { settingsDataStore.setOnboardingCompleted(true) }
+                            },
+                            onFinished = {},
+                        )
                     } else {
                         LumixNavGraph(
                             initialDeepLinkUri = pendingDeepLink,

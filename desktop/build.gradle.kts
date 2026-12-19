@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "app.querr.lumix"
-version = "1.0.2"
+version = "2.0.0"
 
 kotlin {
     jvmToolchain(21)
@@ -36,6 +36,7 @@ compose.desktop {
         jvmArgs(
             "-Dawt.useSystemAAFontSettings=on",
             "-Dswing.aatext=true",
+            "-Dlumix.version=$version",
         )
 
         nativeDistributions {
@@ -46,7 +47,7 @@ compose.desktop {
                 else -> targetFormats(TargetFormat.Exe, TargetFormat.Msi)
             }
             packageName = "Lumix"
-            packageVersion = "1.0.2"
+            packageVersion = "2.0.0"
             description = "Lumix VPN Client for Windows, Linux & macOS"
             vendor = "Querr"
             copyright = "© 2026 Querr"
@@ -91,6 +92,12 @@ compose.desktop {
                         <string>12.0</string>
                         <key>NSHighResolutionCapable</key>
                         <true/>
+                        <key>NSLocalNetworkUsageDescription</key>
+                        <string>Lumix использует локальную сеть для безопасной передачи подписок «По воздуху» между вашими устройствами.</string>
+                        <key>NSBonjourServices</key>
+                        <array>
+                            <string>_lumix-share._tcp</string>
+                        </array>
                         <key>CFBundleURLTypes</key>
                         <array>
                             <dict>

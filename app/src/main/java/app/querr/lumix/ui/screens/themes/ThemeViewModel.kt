@@ -5,6 +5,7 @@ import android.os.ParcelFileDescriptor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import app.querr.lumix.domain.model.HomeLayoutStyle
 import app.querr.lumix.domain.model.LumixTheme
 import app.querr.lumix.ui.theme.ActiveThemeSnapshot
 import app.querr.lumix.ui.theme.AppIconManager
@@ -81,6 +82,12 @@ class ThemeViewModel @Inject constructor(
     fun selectTheme(themeId: String) {
         viewModelScope.launch {
             themeManager.selectTheme(themeId)
+        }
+    }
+
+    fun selectHomeLayout(style: HomeLayoutStyle) {
+        viewModelScope.launch {
+            themeManager.selectHomeLayout(style)
         }
     }
 

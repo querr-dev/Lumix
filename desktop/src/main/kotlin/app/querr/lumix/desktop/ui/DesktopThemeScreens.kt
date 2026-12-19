@@ -1,5 +1,6 @@
 package app.querr.lumix.desktop.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -77,6 +78,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.querr.lumix.desktop.model.DesktopAppearanceMode
+import app.querr.lumix.desktop.model.DesktopDynamicSource
+import app.querr.lumix.desktop.model.DesktopHomeLayoutStyle
 import app.querr.lumix.desktop.model.DesktopLumixTheme
 import app.querr.lumix.desktop.model.DesktopSystemThemes
 import app.querr.lumix.desktop.platform.DesktopPlatform
@@ -118,7 +122,12 @@ fun DesktopThemesScreen(
     uiState: DesktopUiState,
     onBack: () -> Unit,
     onSelectTheme: (String) -> Unit,
+    onSetAppearanceMode: (DesktopAppearanceMode) -> Unit,
+    onSetVoidBlackEnabled: (Boolean) -> Unit,
     onSetUseMonet: (Boolean) -> Unit,
+    onSetDynamicSource: (DesktopDynamicSource) -> Unit,
+    onPickDynamicImage: (File) -> Unit,
+    onSetHomeLayoutStyle: (DesktopHomeLayoutStyle) -> Unit,
     onCreateTheme: () -> Unit,
     onEditTheme: (DesktopLumixTheme) -> Unit,
     onDeleteTheme: (String) -> Unit,
@@ -128,6 +137,7 @@ fun DesktopThemesScreen(
     onClearWallpaper: () -> Unit,
     onWallpaperAlphaChange: (Float) -> Unit,
 ) {
+    val s = LumixDesktopStrings
     val isExpressive = LumixDesktopStyle.isExpressive
     val cardCorner = if (isExpressive) 22.dp else 12.dp
     val bg = if (LumixDesktopStyle.hasWallpaper) Color.Transparent else MaterialTheme.colorScheme.surface
@@ -136,10 +146,10 @@ fun DesktopThemesScreen(
         containerColor = bg,
         topBar = {
             TopAppBar(
-                title = { Text("Темы и обои", fontWeight = FontWeight.SemiBold) },
+                title = { Text(s.secAppearance, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = LumixDesktopStrings.back)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -150,68 +160,252 @@ fun DesktopThemesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 124.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Surface(
-                    shape = RoundedCornerShape(cardCorner),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                TactileCard(
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(cardCorner),
+                    contentPadding = PaddingValues(16.dp),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSetUseMonet(!uiState.settings.useMonet) }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 12.dp),
-                        ) {
-                            Text(
-                                text = "Динамические цвета (Monet)",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = if (uiState.settings.useMonet) {
-                                    "Палитра Material You адаптируется под системный акцент ${DesktopPlatform.osDisplayName}"
-                                } else {
-                                    "Фирменная палитра Material You без системного акцента"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = uiState.settings.useMonet,
-                            onCheckedChange = onSetUseMonet,
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = s.homeStyleTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
                         )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            DesktopHomeLayoutStyle.entries.forEachIndexed { idx, style ->
+                                val selected = uiState.settings.homeLayoutStyle == style
+                                TactilePressable(
+                                    onClick = { onSetHomeLayoutStyle(style) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(16.dp),
+                                    containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                    borderWidth = if (selected) 1.5.dp else 1.dp,
+                                    contentPadding = PaddingValues(10.dp),
+                                ) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        val styleTitle = when (style) {
+                                            DesktopHomeLayoutStyle.CLASSIC -> s.homeStyleClassic
+                                            DesktopHomeLayoutStyle.CENTER_BUTTON -> s.homeStyleCenter
+                                            DesktopHomeLayoutStyle.DOCK_MINIMAL -> s.homeStyleDock
+                                        }
+                                        Text(
+                                            text = "${s.variantPrefix} ${idx + 1}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = styleTitle,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
 
+            // Simple Appearance Mode selector: System / Light / Dark + OLED Void Black toggle
             item {
-                Text(
-                    text = "Системные темы",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 4.dp),
+                TactileCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(cardCorner),
+                    contentPadding = PaddingValues(16.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = s.appearanceModeTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        SegmentedPillControl(
+                            items = DesktopAppearanceMode.entries,
+                            selectedItem = uiState.settings.appearanceMode,
+                            itemLabel = { mode ->
+                                when (mode) {
+                                    DesktopAppearanceMode.SYSTEM -> s.modeSystem
+                                    DesktopAppearanceMode.LIGHT -> s.modeLight
+                                    DesktopAppearanceMode.DARK -> s.modeDark
+                                }
+                            },
+                            onItemSelected = onSetAppearanceMode,
+                        )
+                        if (uiState.settings.appearanceMode != DesktopAppearanceMode.LIGHT) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(
+                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                        indication = null,
+                                    ) { onSetVoidBlackEnabled(!uiState.settings.voidBlackEnabled) },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text(
+                                        text = s.voidBlackTitle,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Text(
+                                        text = s.voidBlackDesc,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                AppleSwitch(
+                                    checked = uiState.settings.voidBlackEnabled,
+                                    onCheckedChange = onSetVoidBlackEnabled,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "desktop_theme_preview_grid") {
+                DesktopThemePreviewCategoryGrid(
+                    activeThemeId = uiState.activeTheme.id,
+                    appearanceMode = uiState.settings.appearanceMode,
+                    voidBlackEnabled = uiState.settings.voidBlackEnabled,
+                    useMonet = uiState.settings.useMonet,
+                    dynamicSource = uiState.settings.dynamicSource,
+                    dynamicWallpaperPath = uiState.settings.dynamicWallpaperPath,
+                    globalWallpaperPath = uiState.settings.globalWallpaperPath,
+                    onSelectTheme = onSelectTheme,
+                    onSelectDynamic = { onSetUseMonet(true) },
                 )
             }
 
-            items(DesktopSystemThemes.all, key = { it.id }) { theme ->
-                val selected = uiState.activeTheme.id == theme.id
-                ThemePresetRow(
-                    theme = theme,
-                    useMonet = uiState.settings.useMonet,
-                    isSelected = selected,
-                    corner = cardCorner,
-                    onClick = { onSelectTheme(theme.id) },
-                )
+            // Dynamic options panel appears ONLY when the Dynamic theme card is selected (no separate Monet toggle!)
+            item {
+                AnimatedVisibility(visible = uiState.settings.useMonet) {
+                    TactileCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(cardCorner),
+                        contentPadding = PaddingValues(16.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = s.dynamicOptionsTitle,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = if (uiState.settings.dynamicSource == DesktopDynamicSource.WALLPAPER_IMAGE) {
+                                        s.dynamicDescImage
+                                    } else {
+                                        val os = DesktopPlatform.osDisplayName
+                                        when (uiState.settings.appLanguage) {
+                                            app.querr.lumix.desktop.model.DesktopAppLanguage.EN -> "Palette generated from the $os system accent"
+                                            app.querr.lumix.desktop.model.DesktopAppLanguage.ZH -> "根据 $os 系统强调色生成配色"
+                                            app.querr.lumix.desktop.model.DesktopAppLanguage.AR -> "لوحة ألوان مشتقة من لون نظام \u2066$os\u2069"
+                                            else -> "Палитра строится из системного акцента $os"
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
+                            SegmentedPillControl(
+                                items = DesktopDynamicSource.entries,
+                                selectedItem = uiState.settings.dynamicSource,
+                                itemLabel = {
+                                    if (it == DesktopDynamicSource.OS_ACCENT) {
+                                        val os = DesktopPlatform.osDisplayName
+                                        when (uiState.settings.appLanguage) {
+                                            app.querr.lumix.desktop.model.DesktopAppLanguage.ZH -> "${s.dynamicSourceOsAccent}（$os）"
+                                            app.querr.lumix.desktop.model.DesktopAppLanguage.AR -> "لون نظام \u2066$os\u2069"
+                                            else -> "${s.dynamicSourceOsAccent} ($os)"
+                                        }
+                                    } else {
+                                        s.dynamicSourceImage
+                                    }
+                                },
+                                onItemSelected = onSetDynamicSource,
+                            )
+
+                            TactilePressable(
+                                onClick = {
+                                    pickWindowsFile(s.pickWallpaperImage, imageFilter = true)?.let(onPickDynamicImage)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Image,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = s.pickWallpaperImage,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+
+                            // Live preview swatches of resolved dynamic palette
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                val swatches = listOf(
+                                    s.swatchBg to MaterialTheme.colorScheme.background,
+                                    s.swatchSurface to MaterialTheme.colorScheme.surfaceContainerLow,
+                                    s.swatchAccent to MaterialTheme.colorScheme.primary,
+                                    s.swatchContainer to MaterialTheme.colorScheme.primaryContainer,
+                                )
+                                swatches.forEach { (label, color) ->
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(26.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(color)
+                                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)),
+                                        )
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             item {
@@ -222,7 +416,7 @@ fun DesktopThemesScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "Пользовательские темы",
+                        text = s.customThemes,
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(start = 4.dp),
@@ -246,7 +440,7 @@ fun DesktopThemesScreen(
                         ) {
                             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Создать", style = MaterialTheme.typography.labelMedium)
+                            Text(s.createTheme, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -259,8 +453,14 @@ fun DesktopThemesScreen(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
+                        val customEmptyHint = when (uiState.settings.appLanguage) {
+                            app.querr.lumix.desktop.model.DesktopAppLanguage.RU -> "Создайте свою тему с любым цветом акцента и обоями или импортируйте .json"
+                            app.querr.lumix.desktop.model.DesktopAppLanguage.EN -> "Create a custom theme with any accent color and wallpaper, or import .json"
+                            app.querr.lumix.desktop.model.DesktopAppLanguage.ZH -> "创建带有自定义强调色和壁纸的主题，或导入 .json 文件"
+                            app.querr.lumix.desktop.model.DesktopAppLanguage.AR -> "أنشئ سمة مخصصة بأي لون وخلفية أو استورد ملف \u2066.json\u2069"
+                        }
                         Text(
-                            text = "Создайте свою тему с любым цветом акцента и обоями или импортируйте .json",
+                            text = customEmptyHint,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(16.dp),
@@ -305,7 +505,7 @@ fun DesktopThemesScreen(
             item {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Обои внутри приложения",
+                    text = s.appWallpaper,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(start = 4.dp),
@@ -332,25 +532,25 @@ fun DesktopThemesScreen(
                             ) {
                                 Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Выбрать обои")
+                                Text(s.pickWallpaper)
                             }
                             if (uiState.settings.globalWallpaperPath != null) {
                                 OutlinedButton(
                                     onClick = onClearWallpaper,
                                     shape = RoundedCornerShape(if (isExpressive) 14.dp else 8.dp),
                                 ) {
-                                    Text("Убрать")
+                                    Text(s.removeWallpaper)
                                 }
                             }
                         }
 
                         if (uiState.effectiveWallpaperPath != null) {
                             Text(
-                                text = "Яркость обоев: ${(uiState.settings.globalWallpaperAlpha * 100).toInt()}%",
+                                text = "${s.wallpaperOpacity}: ${(uiState.settings.globalWallpaperAlpha * 100).toInt()}%",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Slider(
+                            AppleSlider(
                                 value = uiState.settings.globalWallpaperAlpha,
                                 onValueChange = onWallpaperAlphaChange,
                                 valueRange = 0.08f..0.65f,
@@ -374,13 +574,14 @@ private fun ThemePresetRow(
     onClick: () -> Unit,
     trailingActions: (@Composable () -> Unit)? = null,
 ) {
-    val effectiveDynamic = theme.isDynamic && useMonet
-    Surface(
+    val effectiveDynamic = useMonet
+    TactilePressable(
         onClick = onClick,
         shape = RoundedCornerShape(corner),
-        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+        containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
         else MaterialTheme.colorScheme.surfaceContainerLow,
-        border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+        borderColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        borderWidth = if (isSelected) 1.5.dp else 1.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -390,8 +591,7 @@ private fun ThemePresetRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val dotColor = when {
-                !theme.isExpressiveMaterialYou && theme.isSystemPreset ->
-                    if (theme.isDark) Color(0xFF3F3F46) else Color(0xFFD4D4D8)
+                theme.tokens != null -> Color(theme.tokens.accent)
                 effectiveDynamic -> MaterialTheme.colorScheme.primary
                 else -> Color(theme.seedColor.toInt())
             }
@@ -421,14 +621,15 @@ private fun ThemePresetRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val subLabel = buildString {
-                    append(if (theme.isExpressiveMaterialYou) "Material You Expressive" else "Классический строгий стиль")
-                    if (effectiveDynamic) append(" · Monet")
+                val subLabel = theme.description.ifBlank {
+                    if (theme.isDark) "Пользовательская тёмная тема" else "Пользовательская светлая тема"
                 }
                 Text(
                     text = subLabel,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (trailingActions != null) {
@@ -497,7 +698,7 @@ fun DesktopThemeEditorScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = LumixDesktopStrings.back)
                     }
                 },
                 actions = {
@@ -715,7 +916,7 @@ fun DesktopThemeEditorScreen(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        Slider(
+                        AppleSlider(
                             value = wallpaperAlpha,
                             onValueChange = { wallpaperAlpha = it },
                             valueRange = 0.08f..0.60f,
@@ -956,7 +1157,7 @@ private fun EditorSwitchRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        AppleSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import app.querr.lumix.domain.model.AppLanguage
+import app.querr.lumix.domain.model.HomeLayoutStyle
 import app.querr.lumix.domain.model.LumixTheme
 import app.querr.lumix.domain.model.RoutingMode
 import kotlinx.coroutines.flow.Flow
@@ -67,6 +69,13 @@ data class LumixSettings(
     val appIconId: String = "squircle",
     val appIconDynamicColor: Boolean = false,
     val autoCheckAppUpdates: Boolean = true,
+    // v1.0.3 UX & Onboarding settings
+    val homeLayoutStyle: HomeLayoutStyle = HomeLayoutStyle.CLASSIC,
+    val appLanguage: AppLanguage = AppLanguage.RU,
+    val onboardingCompleted: Boolean = false,
+    val hapticsEnabled: Boolean = true,
+    val diagnosticsOptIn: Boolean = true,
+    val killSwitchEnabled: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_PING_TEST_URL = "https://www.gstatic.com/generate_204"
@@ -117,6 +126,12 @@ class SettingsDataStore @Inject constructor(
         val APP_ICON_ID = stringPreferencesKey("app_icon_id")
         val APP_ICON_DYNAMIC_COLOR = booleanPreferencesKey("app_icon_dynamic_color")
         val AUTO_CHECK_APP_UPDATES = booleanPreferencesKey("auto_check_app_updates")
+        val HOME_LAYOUT_STYLE = stringPreferencesKey("home_layout_style")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val DIAGNOSTICS_OPT_IN = booleanPreferencesKey("diagnostics_opt_in")
+        val KILL_SWITCH_ENABLED = booleanPreferencesKey("kill_switch_enabled")
     }
 
     val settingsFlow: Flow<LumixSettings> = context.lumixDataStore.data.map { prefs ->
@@ -164,6 +179,14 @@ class SettingsDataStore @Inject constructor(
             appIconId = prefs[Keys.APP_ICON_ID]?.takeUnless { it == "minimal" } ?: "squircle",
             appIconDynamicColor = prefs[Keys.APP_ICON_DYNAMIC_COLOR] ?: false,
             autoCheckAppUpdates = prefs[Keys.AUTO_CHECK_APP_UPDATES] ?: true,
+            homeLayoutStyle = prefs[Keys.HOME_LAYOUT_STYLE]
+                ?.let { runCatching { HomeLayoutStyle.valueOf(it) }.getOrNull() }
+                ?: HomeLayoutStyle.CLASSIC,
+            appLanguage = AppLanguage.fromCode(prefs[Keys.APP_LANGUAGE]),
+            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+            hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
+            diagnosticsOptIn = prefs[Keys.DIAGNOSTICS_OPT_IN] ?: true,
+            killSwitchEnabled = prefs[Keys.KILL_SWITCH_ENABLED] ?: false,
         )
     }
 
@@ -370,5 +393,29 @@ class SettingsDataStore @Inject constructor(
         context.lumixDataStore.edit { prefs ->
             prefs[Keys.AUTO_CHECK_APP_UPDATES] = enabled
         }
+    }
+
+    suspend fun setHomeLayoutStyle(style: HomeLayoutStyle) {
+        context.lumixDataStore.edit { prefs -> prefs[Keys.HOME_LAYOUT_STYLE] = style.name }
+    }
+
+    suspend fun setAppLanguage(language: AppLanguage) {
+        context.lumixDataStore.edit { prefs -> prefs[Keys.APP_LANGUAGE] = language.code }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.lumixDataStore.edit { prefs -> prefs[Keys.ONBOARDING_COMPLETED] = completed }
+    }
+
+    suspend fun setHapticsEnabled(enabled: Boolean) {
+        context.lumixDataStore.edit { prefs -> prefs[Keys.HAPTICS_ENABLED] = enabled }
+    }
+
+    suspend fun setDiagnosticsOptIn(enabled: Boolean) {
+        context.lumixDataStore.edit { prefs -> prefs[Keys.DIAGNOSTICS_OPT_IN] = enabled }
+    }
+
+    suspend fun setKillSwitchEnabled(enabled: Boolean) {
+        context.lumixDataStore.edit { prefs -> prefs[Keys.KILL_SWITCH_ENABLED] = enabled }
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.WifiTethering
+import app.querr.lumix.ui.components.AirShareReceiveDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,8 +32,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import app.querr.lumix.ui.components.LumixFloatingToastHost
+import app.querr.lumix.ui.components.TactilePressable
+import app.querr.lumix.ui.components.rememberLumixToastState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -65,16 +69,17 @@ fun AddConnectionScreen(
     onImportCompleted: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val toastState = rememberLumixToastState()
     val clipboard = LocalClipboardManager.current
 
     var inputText by rememberSaveable { mutableStateOf("") }
     var customName by rememberSaveable { mutableStateOf("") }
+    var showAirShareReceive by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             if (event is DashboardEvent.ShowMessage) {
-                snackbarHostState.showSnackbar(event.message)
+                toastState.show(event.message)
                 if (
                     event.message.startsWith("Подписка") ||
                     event.message.startsWith("Импортировано")
@@ -89,15 +94,10 @@ fun AddConnectionScreen(
 
     val scaffoldBg = if (LumixTheme.hasWallpaper) Color.Transparent else MaterialTheme.colorScheme.surface
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         contentWindowInsets = WindowInsets.statusBars,
         containerColor = scaffoldBg,
-        snackbarHost = {
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = 96.dp),
-            )
-        },
         topBar = {
             TopAppBar(
                 title = {
@@ -121,14 +121,14 @@ fun AddConnectionScreen(
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Expressive quick action tiles (Clipboard + QR Scanner)
+            // Expressive quick action tiles (Clipboard + QR Scanner + AirShare "По воздуху")
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 QuickImportCard(
                     title = "Из буфера",
-                    subtitle = "Вставить ссылку",
+                    subtitle = "Вставить",
                     icon = Icons.Rounded.ContentPaste,
                     onClick = {
                         val text = clipboard.getText()?.text?.trim()
@@ -142,10 +142,31 @@ fun AddConnectionScreen(
 
                 QuickImportCard(
                     title = "QR-код",
-                    subtitle = "Сканировать",
+                    subtitle = "Камера",
                     icon = Icons.Rounded.QrCodeScanner,
                     onClick = onOpenQrScanner,
                     modifier = Modifier.weight(1f),
+                )
+
+                QuickImportCard(
+                    title = "По воздуху",
+                    subtitle = "По Wi-Fi",
+                    icon = Icons.Rounded.WifiTethering,
+                    onClick = { showAirShareReceive = true },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            if (showAirShareReceive) {
+                AirShareReceiveDialog(
+                    onAccepted = { payload ->
+                        showAirShareReceive = false
+                        viewModel.onImportFromText(
+                            payload.data,
+                            payload.title.takeIf { it.isNotBlank() },
+                        )
+                    },
+                    onDismiss = { showAirShareReceive = false },
                 )
             }
 
@@ -231,6 +252,8 @@ fun AddConnectionScreen(
             }
         }
     }
+    LumixFloatingToastHost(toastState = toastState)
+    }
 }
 
 @Composable
@@ -241,12 +264,11 @@ private fun QuickImportCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    TactilePressable(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        shape = RoundedCornerShape(22.dp),
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
     ) {
         Column(
             modifier = Modifier

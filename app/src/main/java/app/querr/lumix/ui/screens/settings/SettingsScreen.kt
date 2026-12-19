@@ -7,11 +7,14 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,42 +26,44 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.AltRoute
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.RssFeed
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,15 +71,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -89,15 +94,39 @@ import app.querr.lumix.core.common.AppLinks
 import app.querr.lumix.core.update.AppUpdateState
 import app.querr.lumix.data.local.datastore.LumixSettings
 import app.querr.lumix.data.local.datastore.PingType
+import app.querr.lumix.domain.model.AppLanguage
+import app.querr.lumix.domain.model.HomeLayoutStyle
+import app.querr.lumix.domain.model.RoutingMode
 import app.querr.lumix.domain.model.SystemThemes
+import app.querr.lumix.ui.components.AppleSlider
+import app.querr.lumix.ui.components.AppleSwitch
+import app.querr.lumix.ui.components.BentoDecoration
+import app.querr.lumix.ui.components.BentoTile
+import app.querr.lumix.ui.components.LumixFloatingToastHost
+import app.querr.lumix.ui.components.LumixToastState
+import app.querr.lumix.ui.components.SegmentedPillControl
+import app.querr.lumix.ui.components.TactileCard
+import app.querr.lumix.ui.components.TactilePillShape
+import app.querr.lumix.ui.components.TactilePressable
+import app.querr.lumix.ui.components.rememberLumixToastState
 import app.querr.lumix.ui.theme.LumixTheme
+import app.querr.lumix.ui.theme.LumixUiStrings
 import app.querr.lumix.ui.theme.tabular
 import app.querr.lumix.vpn.LumixQuickSettingsTile
-import androidx.compose.ui.graphics.Color
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+private enum class AndroidSettingsSection {
+    ROUTING,
+    CORE,
+    PING,
+    SUBSCRIPTIONS,
+    LANGUAGE,
+    SYSTEM,
+    DIAGNOSTICS,
+    ABOUT,
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onNavigateBack: (() -> Unit)? = null,
@@ -108,68 +137,140 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val deviceIdentity by viewModel.deviceIdentity.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val clipboard = LocalClipboardManager.current
-    val context = LocalContext.current
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
+    val toastState = rememberLumixToastState()
+    var activeSection by remember { mutableStateOf<AndroidSettingsSection?>(null) }
 
     LaunchedEffect(Unit) {
-        viewModel.updateMessages.collect { msg ->
-            snackbarHostState.showSnackbar(msg)
+        viewModel.updateMessages.collect { msg -> toastState.show(msg) }
+    }
+    LaunchedEffect(activeSection) {
+        toastState.dismiss()
+    }
+
+    BackHandler(enabled = activeSection != null) {
+        activeSection = null
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        when (activeSection) {
+            null -> AndroidSettingsBentoRoot(
+                settings = settings,
+                onNavigateBack = onNavigateBack,
+                onOpenAppearance = onOpenThemes,
+                onOpenSection = { activeSection = it },
+            )
+            AndroidSettingsSection.ROUTING -> AndroidRoutingSubScreen(
+                settings = settings,
+                onBack = { activeSection = null },
+                onSelectRoutingMode = viewModel::setRoutingMode,
+                onOpenSplitTunneling = onOpenSplitTunneling,
+            )
+            AndroidSettingsSection.CORE -> AndroidCoreSubScreen(
+                settings = settings,
+                toastState = toastState,
+                onBack = { activeSection = null },
+                viewModel = viewModel,
+            )
+            AndroidSettingsSection.PING -> AndroidPingSubScreen(
+                settings = settings,
+                onBack = { activeSection = null },
+                viewModel = viewModel,
+            )
+            AndroidSettingsSection.SUBSCRIPTIONS -> AndroidSubscriptionsSubScreen(
+                settings = settings,
+                hwid = deviceIdentity?.hwid ?: "—",
+                toastState = toastState,
+                onBack = { activeSection = null },
+                viewModel = viewModel,
+            )
+            AndroidSettingsSection.LANGUAGE -> AndroidLanguageSubScreen(
+                current = settings.appLanguage,
+                onBack = { activeSection = null },
+                onSelect = viewModel::setAppLanguage,
+            )
+            AndroidSettingsSection.SYSTEM -> AndroidSystemSubScreen(
+                settings = settings,
+                toastState = toastState,
+                onBack = { activeSection = null },
+                viewModel = viewModel,
+            )
+            AndroidSettingsSection.DIAGNOSTICS -> AndroidDiagnosticsSubScreen(
+                settings = settings,
+                onBack = { activeSection = null },
+                viewModel = viewModel,
+            )
+            AndroidSettingsSection.ABOUT -> AndroidAboutSubScreen(
+                language = settings.appLanguage,
+                updateState = updateState,
+                toastState = toastState,
+                onBack = { activeSection = null },
+                onCheckUpdates = viewModel::checkForAppUpdates,
+                onReplayOnboarding = viewModel::replayOnboarding,
+            )
         }
-    }
 
-    var pingUrlDraft by remember { mutableStateOf(settings.pingTestUrl) }
-    LaunchedEffect(settings.pingTestUrl) {
-        if (pingUrlDraft != settings.pingTestUrl) {
-            pingUrlDraft = settings.pingTestUrl
-        }
+        LumixFloatingToastHost(toastState = toastState)
     }
+}
 
-    var pingTimeoutSlider by remember { mutableFloatStateOf(settings.pingTimeoutSeconds.toFloat()) }
-    LaunchedEffect(settings.pingTimeoutSeconds) {
-        pingTimeoutSlider = settings.pingTimeoutSeconds.toFloat()
-    }
-
-    var subTimeoutSlider by remember { mutableFloatStateOf(settings.subRequestTimeoutSeconds.toFloat()) }
-    LaunchedEffect(settings.subRequestTimeoutSeconds) {
-        subTimeoutSlider = settings.subRequestTimeoutSeconds.toFloat()
-    }
-
-    var subIntervalSlider by remember { mutableFloatStateOf(settings.subUpdateIntervalHours.toFloat()) }
-    LaunchedEffect(settings.subUpdateIntervalHours) {
-        subIntervalSlider = settings.subUpdateIntervalHours.toFloat()
-    }
-
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AndroidSettingsBentoRoot(
+    settings: LumixSettings,
+    onNavigateBack: (() -> Unit)?,
+    onOpenAppearance: () -> Unit,
+    onOpenSection: (AndroidSettingsSection) -> Unit,
+) {
+    val s = LumixUiStrings
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val scaffoldBg = if (LumixTheme.hasWallpaper) Color.Transparent else MaterialTheme.colorScheme.surface
-    val cardCorner = if (LumixTheme.isExpressive) 24.dp else 12.dp
-    val activeThemeName = remember(settings.activeThemeId, settings.customThemes) {
-        SystemThemes.findById(settings.activeThemeId)?.name
-            ?: settings.customThemes.firstOrNull { it.id == settings.activeThemeId }?.name
-            ?: SystemThemes.materialYouSystem.name
+
+    val activeTheme = remember(settings.activeThemeId, settings.customThemes) {
+        SystemThemes.findById(settings.activeThemeId)
+            ?: settings.customThemes.firstOrNull { it.id == settings.activeThemeId }
+            ?: SystemThemes.systemAuto
     }
+    val layoutShort = when (settings.homeLayoutStyle) {
+        HomeLayoutStyle.CLASSIC -> "Панель"
+        HomeLayoutStyle.CENTER_BUTTON -> "Центр"
+        HomeLayoutStyle.DOCK_MINIMAL -> "Док"
+    }
+    val appearanceSubtitle = if (LumixTheme.isMonetActive) {
+        "${activeTheme.name} · $layoutShort"
+    } else {
+        "${activeTheme.name} · $layoutShort"
+    }
+
+    val routingSubtitle = when (settings.routingMode) {
+        RoutingMode.ALL_TRAFFIC -> "Весь трафик"
+        RoutingMode.BYPASS_RU_AND_LAN -> "РФ"
+        RoutingMode.PER_APP -> "Приложения"
+    }
+    val pingSubtitle = "${settings.pingType.label} · ${settings.pingTimeoutSeconds} с"
+    val subSubtitle = when {
+        settings.subAutoUpdate && settings.sendDeviceInfo -> "Авто · HWID"
+        settings.subAutoUpdate -> "Авто · ${settings.subUpdateIntervalHours} ч"
+        settings.sendDeviceInfo -> "HWID вкл."
+        else -> "Вручную"
+    }
+    val systemSubtitle = when {
+        settings.hapticsEnabled && settings.autoConnectOnBoot -> "Вибро · Авто"
+        settings.hapticsEnabled -> "Вибро вкл."
+        else -> "Без вибро"
+    }
+    val diagSubtitle = if (settings.diagnosticsOptIn) "Сбои вкл." else "Логи · Сбои"
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets.safeDrawing,
         containerColor = scaffoldBg,
-        snackbarHost = {
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = if (onNavigateBack == null) 96.dp else 0.dp),
-            )
-        },
         topBar = {
             LargeTopAppBar(
-                title = { Text("Настройки") },
+                title = { Text(s.settingsTitle) },
                 navigationIcon = {
                     if (onNavigateBack != null) {
                         IconButton(onClick = onNavigateBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Назад",
-                            )
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
                         }
                     }
                 },
@@ -186,63 +287,419 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 8.dp,
-                    bottom = if (onNavigateBack == null) 112.dp else 20.dp,
-                ),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // 1. Ping settings section
-            SettingsSectionCard(title = "Настройки пинга") {
-                Text(
-                    text = "Тип пинга",
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+            // Row 1: Asymmetric Hero Bento block (2 compact left + 1 tall accent right)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    PingType.entries.forEach { type ->
-                        FilterChip(
-                            selected = settings.pingType == type,
-                            onClick = { viewModel.setPingType(type) },
-                            label = { Text(type.label) },
-                        )
+                    AndroidBentoCompactTile(
+                        title = s.secRouting,
+                        subtitle = routingSubtitle,
+                        icon = Icons.Rounded.AltRoute,
+                        decoration = BentoDecoration.SQUIRCLE,
+                        onClick = { onOpenSection(AndroidSettingsSection.ROUTING) },
+                        modifier = Modifier.fillMaxWidth().height(92.dp),
+                    )
+                    AndroidBentoCompactTile(
+                        title = s.secCore,
+                        subtitle = "sing-box · VPN",
+                        icon = Icons.Rounded.Memory,
+                        decoration = BentoDecoration.CIRCLES,
+                        onClick = { onOpenSection(AndroidSettingsSection.CORE) },
+                        modifier = Modifier.fillMaxWidth().height(92.dp),
+                    )
+                }
+
+                BentoTile(
+                    onClick = onOpenAppearance,
+                    modifier = Modifier.weight(1f).height(194.dp),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                    decoration = BentoDecoration.STAR,
+                    decorationColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Palette,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(24.dp),
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                                Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary))
+                                Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface))
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                text = s.secAppearance,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = appearanceSubtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(14.dp))
+            // Row 2: Пинг + Подписки
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AndroidBentoCompactTile(
+                    title = s.secPing,
+                    subtitle = pingSubtitle,
+                    icon = Icons.Rounded.Speed,
+                    onClick = { onOpenSection(AndroidSettingsSection.PING) },
+                    modifier = Modifier.weight(1f).height(96.dp),
+                )
+                AndroidBentoCompactTile(
+                    title = s.secSubscriptions,
+                    subtitle = subSubtitle,
+                    icon = Icons.Rounded.RssFeed,
+                    onClick = { onOpenSection(AndroidSettingsSection.SUBSCRIPTIONS) },
+                    modifier = Modifier.weight(1f).height(96.dp),
+                )
+            }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+            // Row 3: Язык + Система и отклик
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AndroidBentoCompactTile(
+                    title = s.secLanguage,
+                    subtitle = settings.appLanguage.nativeName,
+                    icon = Icons.Rounded.Language,
+                    onClick = { onOpenSection(AndroidSettingsSection.LANGUAGE) },
+                    modifier = Modifier.weight(1f).height(96.dp),
+                )
+                AndroidBentoCompactTile(
+                    title = s.secSystem,
+                    subtitle = systemSubtitle,
+                    icon = Icons.Rounded.Tune,
+                    onClick = { onOpenSection(AndroidSettingsSection.SYSTEM) },
+                    modifier = Modifier.weight(1f).height(96.dp),
+                )
+            }
+
+            // Row 4: Диагностика + О Lumix
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AndroidBentoCompactTile(
+                    title = s.secDiagnostics,
+                    subtitle = diagSubtitle,
+                    icon = Icons.Rounded.BugReport,
+                    onClick = { onOpenSection(AndroidSettingsSection.DIAGNOSTICS) },
+                    modifier = Modifier.weight(1f).height(96.dp),
+                )
+                AndroidBentoCompactTile(
+                    title = s.secAbout,
+                    subtitle = "v${BuildConfig.VERSION_NAME}",
+                    icon = Icons.Rounded.Shield,
+                    decoration = BentoDecoration.STAR,
+                    onClick = { onOpenSection(AndroidSettingsSection.ABOUT) },
+                    modifier = Modifier.weight(1f).height(96.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AndroidBentoCompactTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    decoration: BentoDecoration = BentoDecoration.NONE,
+) {
+    BentoTile(
+        onClick = onClick,
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        decoration = decoration,
+        decorationColor = MaterialTheme.colorScheme.primary,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AndroidSubScreenScaffold(
+    title: String,
+    onBack: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val bg = if (LumixTheme.hasWallpaper) Color.Transparent else MaterialTheme.colorScheme.surface
+    Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
+        containerColor = bg,
+        topBar = {
+            TopAppBar(
+                title = { Text(title, fontWeight = FontWeight.SemiBold) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+            )
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun AndroidRoutingSubScreen(
+    settings: LumixSettings,
+    onBack: () -> Unit,
+    onSelectRoutingMode: (RoutingMode) -> Unit,
+    onOpenSplitTunneling: () -> Unit,
+) {
+    var selectedRegion by remember { mutableStateOf("Россия") }
+
+    AndroidSubScreenScaffold(title = "Маршрутизация", onBack = onBack) {
+        TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Режим маршрутизации", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                SegmentedPillControl(
+                    items = RoutingMode.entries,
+                    selectedItem = settings.routingMode,
+                    itemLabel = {
+                        when (it) {
+                            RoutingMode.ALL_TRAFFIC -> "Весь трафик"
+                            RoutingMode.BYPASS_RU_AND_LAN -> "РФ"
+                            RoutingMode.PER_APP -> "Приложения"
+                        }
+                    },
+                    onItemSelected = onSelectRoutingMode,
+                )
+            }
+        }
+
+        TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Регион / пресет правил", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                SegmentedPillControl(
+                    items = listOf("Россия", "Китай", "Иран", "Другая"),
+                    selectedItem = selectedRegion,
+                    itemLabel = { it },
+                    onItemSelected = { region ->
+                        selectedRegion = region
+                        onSelectRoutingMode(
+                            if (region == "Другая") RoutingMode.ALL_TRAFFIC else RoutingMode.BYPASS_RU_AND_LAN,
+                        )
+                    },
+                )
+            }
+        }
+
+        TactilePressable(
+            onClick = onOpenSplitTunneling,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(16.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Раздельное туннелирование", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        text = "Тайм-аут пинга",
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(
-                        text = "${pingTimeoutSlider.roundToInt()} сек",
-                        style = MaterialTheme.typography.labelLarge.tabular(),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
+                        text = if (settings.splitTunnelPackages.isEmpty()) "Выбранные приложения"
+                        else "${settings.splitTunnelPackages.size} прил.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Slider(
+                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        TactileCard(
+            modifier = Modifier.fillMaxWidth(),
+            containerColor = LumixTheme.extendedColors.surfaceAlt,
+            contentPadding = PaddingValues(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Text(
+                    text = "Обход локальной сети (Bypass LAN) активен автоматически — передача «По воздуху» работает даже при включённом VPN.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AndroidCoreSubScreen(
+    settings: LumixSettings,
+    toastState: LumixToastState,
+    onBack: () -> Unit,
+    viewModel: SettingsViewModel,
+) {
+    val context = LocalContext.current
+
+    AndroidSubScreenScaffold(title = "Ядро и подключение", onBack = onBack) {
+        TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Ядро sing-box", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = "Встроенное ядро VPN с поддержкой VLESS Reality, Hysteria 2, TUIC, WireGuard, Trojan, VMess и Shadowsocks.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingsSwitchRow(
+                    title = "Подключение при открытии",
+                    subtitle = "Автоматически подключаться к последнему серверу",
+                    checked = settings.connectOnAppOpen,
+                    onCheckedChange = viewModel::setConnectOnAppOpen,
+                )
+                SettingsSwitchRow(
+                    title = "Автозапуск при загрузке",
+                    subtitle = "Запускать VPN после перезагрузки устройства",
+                    checked = settings.autoConnectOnBoot,
+                    onCheckedChange = viewModel::setAutoConnectOnBoot,
+                )
+                SettingsSwitchRow(
+                    title = "Kill Switch",
+                    subtitle = "Блокировать трафик при обрыве VPN-соединения",
+                    checked = settings.killSwitchEnabled,
+                    onCheckedChange = viewModel::setKillSwitchEnabled,
+                )
+            }
+        }
+
+        TactilePressable(
+            onClick = {
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_VPN_SETTINGS).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) },
+                    )
+                }.onFailure {
+                    toastState.show("Не удалось открыть системные настройки VPN")
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(16.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Постоянный VPN (Always-on)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Открыть системные настройки VPN Android", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AndroidPingSubScreen(
+    settings: LumixSettings,
+    onBack: () -> Unit,
+    viewModel: SettingsViewModel,
+) {
+    var pingUrlDraft by remember(settings.pingTestUrl) { mutableStateOf(settings.pingTestUrl) }
+    var pingTimeoutSlider by remember(settings.pingTimeoutSeconds) { mutableFloatStateOf(settings.pingTimeoutSeconds.toFloat()) }
+
+    AndroidSubScreenScaffold(title = "Пинг", onBack = onBack) {
+        TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Метод проверки", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                SegmentedPillControl(
+                    items = PingType.entries,
+                    selectedItem = settings.pingType,
+                    itemLabel = { it.label },
+                    onItemSelected = viewModel::setPingType,
+                )
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Тайм-аут пинга", style = MaterialTheme.typography.titleSmall)
+                    Text("${pingTimeoutSlider.roundToInt()} сек", style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.primary)
+                }
+                AppleSlider(
                     value = pingTimeoutSlider,
-                    onValueChange = { pingTimeoutSlider = it },
-                    onValueChangeFinished = {
-                        viewModel.setPingTimeoutSeconds(pingTimeoutSlider.roundToInt())
+                    onValueChange = {
+                        pingTimeoutSlider = it
+                        viewModel.setPingTimeoutSeconds(it.roundToInt())
                     },
                     valueRange = 5f..15f,
                     steps = 9,
                 )
-
-                Spacer(modifier = Modifier.height(8.dp))
 
                 OutlinedTextField(
                     value = pingUrlDraft,
@@ -252,144 +709,9 @@ fun SettingsScreen(
                     },
                     label = { Text("URL теста") },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        IconButton(
-                            onClick = {
-                                pingUrlDraft = LumixSettings.DEFAULT_PING_TEST_URL
-                                viewModel.setPingTestUrl(LumixSettings.DEFAULT_PING_TEST_URL)
-                                scope.launch {
-                                    snackbarHostState.showSnackbar("URL теста сброшен по умолчанию")
-                                }
-                            },
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.RestartAlt,
-                                contentDescription = "Сбросить URL по умолчанию",
-                            )
-                        }
-                    },
                 )
-
-                Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                Spacer(modifier = Modifier.height(10.dp))
-
-                SettingsSwitchRow(
-                    title = "Автовыбор самого быстрого",
-                    subtitle = "Автоматически замерять пинг и подключаться к узлу с минимальной задержкой",
-                    checked = settings.autoSelectFastest,
-                    onCheckedChange = viewModel::setAutoSelectFastest,
-                )
-            }
-
-            // 1.5. Boot autostart & Always-on VPN (opt-in, off by default)
-            SettingsSectionCard(title = "Автозапуск и Always-on VPN") {
-                SettingsSwitchRow(
-                    title = "Автозапуск при загрузке",
-                    subtitle = "Автоматически подключать VPN после перезагрузки устройства (выкл. по умолчанию)",
-                    checked = settings.autoConnectOnBoot,
-                    onCheckedChange = viewModel::setAutoConnectOnBoot,
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable {
-                            runCatching {
-                                val intent = Intent(Settings.ACTION_VPN_SETTINGS).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                context.startActivity(intent)
-                            }.onFailure {
-                                scope.launch {
-                                    snackbarHostState.showSnackbar("Не удалось открыть системные настройки VPN")
-                                }
-                            }
-                        }
-                        .padding(vertical = 8.dp, horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Постоянный VPN (Always-on)",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Откройте системные настройки VPN, нажмите на шестерёнку рядом с Lumix и включите «Постоянная VPN»",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                        contentDescription = "Открыть настройки VPN",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-
-            // 2. Subscription settings section
-            SettingsSectionCard(title = "Настройки подписки") {
-                SettingsSwitchRow(
-                    title = "Автообновление",
-                    subtitle = "Фоновая синхронизация подписок через WorkManager",
-                    checked = settings.subAutoUpdate,
-                    onCheckedChange = viewModel::setSubAutoUpdate,
-                )
-
-                if (settings.subAutoUpdate) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "Интервал обновления",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = "${subIntervalSlider.roundToInt()} ч",
-                            style = MaterialTheme.typography.labelLarge.tabular(),
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                    Slider(
-                        value = subIntervalSlider,
-                        onValueChange = { subIntervalSlider = it },
-                        onValueChangeFinished = {
-                            viewModel.setSubUpdateIntervalHours(subIntervalSlider.roundToInt())
-                        },
-                        valueRange = 1f..48f,
-                        steps = 46,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                Spacer(modifier = Modifier.height(8.dp))
-
-                SettingsSwitchRow(
-                    title = "Обновление при открытии",
-                    subtitle = "Обновлять подписки при запуске приложения",
-                    checked = settings.subUpdateOnAppOpen,
-                    onCheckedChange = viewModel::setSubUpdateOnAppOpen,
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
 
                 SettingsSwitchRow(
                     title = "Пинг при открытии",
@@ -397,498 +719,379 @@ fun SettingsScreen(
                     checked = settings.pingOnAppOpen,
                     onCheckedChange = viewModel::setPingOnAppOpen,
                 )
+            }
+        }
+    }
+}
 
-                Spacer(modifier = Modifier.height(10.dp))
+@Composable
+private fun AndroidSubscriptionsSubScreen(
+    settings: LumixSettings,
+    hwid: String,
+    toastState: LumixToastState,
+    onBack: () -> Unit,
+    viewModel: SettingsViewModel,
+) {
+    val clipboard = LocalClipboardManager.current
+    var subIntervalSlider by remember(settings.subUpdateIntervalHours) { mutableFloatStateOf(settings.subUpdateIntervalHours.toFloat()) }
+    var subTimeoutSlider by remember(settings.subRequestTimeoutSeconds) { mutableFloatStateOf(settings.subRequestTimeoutSeconds.toFloat()) }
 
+    AndroidSubScreenScaffold(title = "Подписки", onBack = onBack) {
+        TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingsSwitchRow(
-                    title = "Подключение при открытии",
-                    subtitle = "Автоматически подключаться к последнему серверу",
-                    checked = settings.connectOnAppOpen,
-                    onCheckedChange = viewModel::setConnectOnAppOpen,
+                    title = "Автообновление подписок",
+                    subtitle = "Фоновое обновление серверов по расписанию",
+                    checked = settings.subAutoUpdate,
+                    onCheckedChange = viewModel::setSubAutoUpdate,
                 )
-
-                Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Тайм-аут запроса подписки",
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(
-                        text = "${subTimeoutSlider.roundToInt()} сек",
-                        style = MaterialTheme.typography.labelLarge.tabular(),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
+                if (settings.subAutoUpdate) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Интервал", style = MaterialTheme.typography.titleSmall)
+                        Text("${subIntervalSlider.roundToInt()} ч", style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.primary)
+                    }
+                    AppleSlider(
+                        value = subIntervalSlider,
+                        onValueChange = {
+                            subIntervalSlider = it
+                            viewModel.setSubUpdateIntervalHours(it.roundToInt())
+                        },
+                        valueRange = 1f..48f,
+                        steps = 46,
                     )
                 }
-                Slider(
+                SettingsSwitchRow(
+                    title = "Обновление при открытии",
+                    subtitle = "Загружать свежие серверы при запуске",
+                    checked = settings.subUpdateOnAppOpen,
+                    onCheckedChange = viewModel::setSubUpdateOnAppOpen,
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Тайм-аут запроса", style = MaterialTheme.typography.titleSmall)
+                    Text("${subTimeoutSlider.roundToInt()} сек", style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.primary)
+                }
+                AppleSlider(
                     value = subTimeoutSlider,
-                    onValueChange = { subTimeoutSlider = it },
-                    onValueChangeFinished = {
-                        viewModel.setSubRequestTimeoutSeconds(subTimeoutSlider.roundToInt())
+                    onValueChange = {
+                        subTimeoutSlider = it
+                        viewModel.setSubRequestTimeoutSeconds(it.roundToInt())
                     },
                     valueRange = 5f..15f,
                     steps = 9,
                 )
             }
+        }
 
-            // 3. Themes & Wallpapers entry card
-            Surface(
-                onClick = onOpenThemes,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(cardCorner),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Palette,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 14.dp),
-                    ) {
-                        Text(
-                            text = "Темы и обои",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            text = activeThemeName,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            // 4. Device & HWID section
-            SettingsSectionCard(title = "Устройство и HWID") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Fingerprint,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 14.dp),
-                    ) {
-                        Text(
-                            text = "Передавать HWID устройства",
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                        Text(
-                            text = "Отправлять модель, ОС и HWID при обновлении подписок",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = settings.sendDeviceInfo,
-                        onCheckedChange = viewModel::setSendDeviceInfo,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = deviceIdentity?.let {
-                                "${it.deviceName} · ${it.deviceOs} ${it.osVersion}"
-                            } ?: "Определение устройства…",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = deviceIdentity?.hwid ?: "—",
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    FilledTonalIconButton(
-                        onClick = {
-                            val hwid = deviceIdentity?.hwid ?: return@FilledTonalIconButton
-                            clipboard.setText(AnnotatedString(hwid))
-                            scope.launch {
-                                snackbarHostState.showSnackbar("HWID скопирован в буфер обмена")
-                            }
-                        },
-                        enabled = deviceIdentity != null,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ContentCopy,
-                            contentDescription = "Скопировать HWID",
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(4.dp))
-
-                    IconButton(
-                        onClick = {
-                            viewModel.regenerateHwid()
-                            scope.launch {
-                                snackbarHostState.showSnackbar("HWID обновлён")
-                            }
-                        },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "Перегенерировать HWID",
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
-
-            // 5. Split Tunneling section
-            Surface(
-                onClick = onOpenSplitTunneling,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Apps,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 14.dp),
-                    ) {
-                        Text(
-                            text = "Раздельное туннелирование",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        val count = settings.splitTunnelPackages.size
-                        val modeLabel = if (settings.splitTunnelAllowListMode) {
-                            "Только выбранные"
-                        } else {
-                            "Кроме выбранных"
-                        }
-                        Text(
-                            text = "$modeLabel · выбрано: $count",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            // 6. Quick Settings Tile section
-            Surface(
-                onClick = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        val sbm = context.getSystemService(StatusBarManager::class.java)
-                        sbm?.requestAddTileService(
-                            ComponentName(context, LumixQuickSettingsTile::class.java),
-                            "Lumix",
-                            Icon.createWithResource(context, R.drawable.ic_tile_lumix),
-                            ContextCompat.getMainExecutor(context),
-                        ) { resultCode ->
-                            val msg = when (resultCode) {
-                                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ->
-                                    "Плитка Lumix добавлена в шторку"
-                                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED ->
-                                    "Плитка Lumix уже находится в шторке"
-                                else -> "Добавление плитки отменено"
-                            }
-                            scope.launch { snackbarHostState.showSnackbar(msg) }
-                        }
-                    } else {
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                "Откройте шторку уведомлений → «Изменить» и перетащите плитку Lumix",
-                            )
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Tune,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 14.dp),
-                    ) {
-                        Text(
-                            text = "Добавить плитку в шторку",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            text = "Включение и выключение VPN в одно нажатие из быстрых настроек",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            // 7. About section
-            SettingsSectionCard(title = "О приложении") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Column(modifier = Modifier.padding(start = 14.dp)) {
-                        Text(
-                            text = "Lumix ${BuildConfig.VERSION_NAME}",
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Text(
-                            text = "Ядро: sing-box · Package: ${BuildConfig.APPLICATION_ID}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                Spacer(modifier = Modifier.height(10.dp))
-
+        TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SettingsSwitchRow(
-                    title = "Автопроверка обновлений",
-                    subtitle = "Проверять выход новых версий при запуске",
-                    checked = settings.autoCheckAppUpdates,
-                    onCheckedChange = viewModel::setAutoCheckAppUpdates,
+                    title = "Отправлять HWID устройства",
+                    subtitle = "Передавать модель, ОС и HWID при обновлении подписок",
+                    checked = settings.sendDeviceInfo,
+                    onCheckedChange = viewModel::setSendDeviceInfo,
                 )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                val isCheckingUpdates = updateState is AppUpdateState.Checking
-                val availableVer = (updateState as? AppUpdateState.Available)?.update?.latestVersion
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(enabled = !isCheckingUpdates, onClick = viewModel::checkForAppUpdates)
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = LumixTheme.extendedColors.surfaceAlt,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    if (isCheckingUpdates) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.2.dp,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.SystemUpdateAlt,
-                            contentDescription = "Проверить обновления",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 14.dp),
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "Проверить обновления",
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Text(
-                            text = when {
-                                isCheckingUpdates -> "Проверка новой версии…"
-                                availableVer != null -> "Доступна версия $availableVer — нажмите для установки"
-                                else -> "Нажмите для проверки актуальной версии"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (availableVer != null) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse(AppLinks.GITHUB_REPO_URL)).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    },
-                                )
-                            }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("HWID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(hwid, style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), fontWeight = FontWeight.SemiBold)
                         }
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_github),
-                        contentDescription = "GitHub",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 14.dp),
-                    ) {
-                        Text(
-                            text = "Исходный код на GitHub",
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Text(
-                            text = AppLinks.GITHUB_REPO_LABEL,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                        contentDescription = "Открыть GitHub",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse(AppLinks.DONATION_ALERTS_URL)).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    },
-                                )
-                            }
+                        IconButton(onClick = {
+                            clipboard.setText(AnnotatedString(hwid))
+                            toastState.show("HWID скопирован")
+                        }) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = "Копировать HWID", modifier = Modifier.size(18.dp))
                         }
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Favorite,
-                        contentDescription = "Поддержать проект",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 14.dp),
-                    ) {
-                        Text(
-                            text = "Поддержать проект",
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Text(
-                            text = AppLinks.DONATION_ALERTS_LABEL,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        IconButton(onClick = {
+                            viewModel.regenerateHwid()
+                            toastState.show("HWID обновлён")
+                        }) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = "Обновить HWID", modifier = Modifier.size(18.dp))
+                        }
                     }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                        contentDescription = "Открыть DonationAlerts",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
                 }
             }
+        }
+    }
+}
 
-            Spacer(modifier = Modifier.height(16.dp))
+@Composable
+private fun AndroidLanguageSubScreen(
+    current: AppLanguage,
+    onBack: () -> Unit,
+    onSelect: (AppLanguage) -> Unit,
+) {
+    AndroidSubScreenScaffold(title = "Язык", onBack = onBack) {
+        AppLanguage.entries.forEach { lang ->
+            val selected = lang == current
+            TactilePressable(
+                onClick = { onSelect(lang) },
+                containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f) else MaterialTheme.colorScheme.surfaceContainerLow,
+                borderColor = if (selected) MaterialTheme.colorScheme.primary else LumixTheme.extendedColors.border,
+                borderWidth = if (selected) 1.5.dp else 1.dp,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(lang.nativeName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(if (lang.isRtl) "${lang.code.uppercase()} · RTL" else lang.code.uppercase(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (selected) {
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AndroidSystemSubScreen(
+    settings: LumixSettings,
+    toastState: LumixToastState,
+    onBack: () -> Unit,
+    viewModel: SettingsViewModel,
+) {
+    val context = LocalContext.current
+
+    AndroidSubScreenScaffold(title = "Система и отклик", onBack = onBack) {
+        TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+            SettingsSwitchRow(
+                title = "Виброотклик (Haptics)",
+                subtitle = "Тактильная отдача при нажатии кнопок и тумблеров",
+                checked = settings.hapticsEnabled,
+                onCheckedChange = viewModel::setHapticsEnabled,
+            )
+        }
+
+        TactilePressable(
+            onClick = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val sbm = context.getSystemService(StatusBarManager::class.java)
+                    sbm?.requestAddTileService(
+                        ComponentName(context, LumixQuickSettingsTile::class.java),
+                        "Lumix",
+                        Icon.createWithResource(context, R.drawable.ic_tile_lumix),
+                        ContextCompat.getMainExecutor(context),
+                    ) { resultCode ->
+                        val msg = when (resultCode) {
+                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "Плитка Lumix добавлена в шторку"
+                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "Плитка Lumix уже в шторке"
+                            else -> "Добавление плитки отменено"
+                        }
+                        toastState.show(msg)
+                    }
+                } else {
+                    toastState.show("Откройте шторку → «Изменить» и добавьте плитку Lumix")
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(16.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Widgets, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Плитка быстрых настроек", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Добавить переключатель Lumix в шторку Android", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AndroidDiagnosticsSubScreen(
+    settings: LumixSettings,
+    onBack: () -> Unit,
+    viewModel: SettingsViewModel,
+) {
+    AndroidSubScreenScaffold(title = "Диагностика", onBack = onBack) {
+        TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+            SettingsSwitchRow(
+                title = "Анонимная диагностика сбоев",
+                subtitle = "Отправлять технические отчёты только при багах/крашах (без ключей, ссылок подписок и IP)",
+                checked = settings.diagnosticsOptIn,
+                onCheckedChange = viewModel::setDiagnosticsOptIn,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AndroidAboutSubScreen(
+    language: AppLanguage,
+    updateState: AppUpdateState,
+    toastState: LumixToastState,
+    onBack: () -> Unit,
+    onCheckUpdates: () -> Unit,
+    onReplayOnboarding: () -> Unit,
+) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val isChecking = updateState is AppUpdateState.Checking
+
+    val mainDescription = when (language) {
+        AppLanguage.RU ->
+            "Lumix — кроссплатформенный VPN-клиент для удобного подключения по вашим ключам, конфигурациям и подпискам. Поддерживает движки sing-box и Xray, популярные протоколы (VLESS, VMess, Trojan, Shadowsocks, Hysteria 2, TUIC, WireGuard, SOCKS5, HTTP), гибкую маршрутизацию и раздельное туннелирование, проверку пинга, передачу подписок по локальной сети («По воздуху») и темы оформления."
+        AppLanguage.EN ->
+            "Lumix is a cross-platform VPN client for connecting with your own keys, configs, and subscriptions. Supports sing-box and Xray cores, popular protocols (VLESS, VMess, Trojan, Shadowsocks, Hysteria 2, TUIC, WireGuard, SOCKS5, HTTP), flexible routing & split tunneling, ping checks, local network AirShare transfer, and custom themes."
+        AppLanguage.ZH ->
+            "Lumix 是一款跨平台 VPN 客户端，可使用您自己的密钥、配置和订阅轻松连接。支持 sing-box 和 Xray 核心、主流协议（VLESS、VMess、Trojan、Shadowsocks、Hysteria 2、TUIC、WireGuard、SOCKS5、HTTP）、灵活路由与分流、延迟测试、局域网隔空传输及主题定制。"
+        AppLanguage.AR ->
+            "Lumix هو عميل VPN متعدد المنصات للاتصال باستخدام مفاتيحك وإعداداتك واشتراكاتك الخاصة. يدعم محركي sing-box وXray والبروتوكولات الشائعة (VLESS وVMess وTrojan وShadowsocks وHysteria 2 وTUIC وWireGuard وSOCKS5 وHTTP) والتوجيه المرن والأنفاق المقسمة وفحص البينغ والنقل عبر الشبكة المحلية والسمات."
+    }
+
+    val importantNotice = when (language) {
+        AppLanguage.RU ->
+            "Важно: Lumix — это всего лишь VPN-клиент. У него нет собственных серверов, и он не предоставляет VPN-подписки — для подключения нужно добавить собственный ключ, конфиг или подписку."
+        AppLanguage.EN ->
+            "Important: Lumix is strictly a VPN client. It has no servers of its own and does not provide VPN subscriptions — you need to add your own key, config, or subscription to connect."
+        AppLanguage.ZH ->
+            "重要提示：Lumix 仅是一个 VPN 客户端，不提供任何自有服务器或订阅服务——您需要自行添加密钥、配置或订阅才能连接。"
+        AppLanguage.AR ->
+            "مهم: Lumix هو مجرد عميل VPN فقط. لا يملك خوادم خاصة به ولا يوفر اشتراكات VPN — تحتاج إلى إضافة مفتاحك أو إعدادك أو اشتراكك الخاص للاتصال."
+    }
+
+    fun openOrCopy(url: String, label: String) {
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+        }.onFailure {
+            clipboard.setText(AnnotatedString(url))
+            toastState.show("Ссылка $label скопирована")
+        }
+    }
+
+    AndroidSubScreenScaffold(title = "О Lumix", onBack = onBack) {
+        BentoTile(
+            modifier = Modifier.fillMaxWidth().height(92.dp),
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+            decoration = BentoDecoration.STAR,
+            decorationColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(26.dp))
+                    }
+                    Column {
+                        Text("Lumix", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text("Версия ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f))
+                    }
+                }
+                TactilePressable(
+                    onClick = onCheckUpdates,
+                    enabled = !isChecking,
+                    shape = TactilePillShape,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    if (isChecking) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text("Обновления", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
+        TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+            Text(mainDescription, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+        }
+
+        TactileCard(
+            modifier = Modifier.fillMaxWidth(),
+            containerColor = LumixTheme.extendedColors.surfaceAlt,
+            borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+            contentPadding = PaddingValues(15.dp),
+        ) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Text(importantNotice, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+
+        Text("Соцсети и поддержка автора", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+
+        AndroidAboutLinkTile(
+            title = "Telegram",
+            subtitle = "${AppLinks.TELEGRAM_HANDLE} — новости, обновления и связь",
+            icon = Icons.AutoMirrored.Rounded.Send,
+            onClick = { openOrCopy(AppLinks.TELEGRAM_URL, "Telegram") },
+        )
+        AndroidAboutLinkTile(
+            title = "GitHub",
+            subtitle = AppLinks.GITHUB_REPO_LABEL,
+            icon = Icons.Rounded.Code,
+            onClick = { openOrCopy(AppLinks.GITHUB_REPO_URL, "GitHub") },
+        )
+        AndroidAboutLinkTile(
+            title = "Поддержать автора (DonationAlerts)",
+            subtitle = AppLinks.DONATION_ALERTS_LABEL,
+            icon = Icons.Rounded.Favorite,
+            onClick = { openOrCopy(AppLinks.DONATION_ALERTS_URL, "DonationAlerts") },
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        TactilePressable(
+            onClick = onReplayOnboarding,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Пройти первоначальную настройку заново", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Запустить мастер настройки с первого шага", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AndroidAboutLinkTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+) {
+    TactilePressable(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -901,49 +1104,18 @@ private fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { onCheckedChange(!checked) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 12.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-        )
-    }
-}
-
-@Composable
-private fun SettingsSectionCard(
-    title: String,
-    content: @Composable () -> Unit,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(bottom = 12.dp),
-            )
-            content()
-        }
+        AppleSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

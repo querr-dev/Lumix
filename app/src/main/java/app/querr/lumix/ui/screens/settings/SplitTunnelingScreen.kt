@@ -33,9 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import app.querr.lumix.ui.components.SegmentedPillControl
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -101,24 +99,12 @@ fun SplitTunnelingScreen(
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp),
         ) {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = settings.splitTunnelAllowListMode,
-                    onClick = { viewModel.setSplitTunnelAllowListMode(true) },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    icon = {},
-                ) {
-                    Text("Только выбранные")
-                }
-                SegmentedButton(
-                    selected = !settings.splitTunnelAllowListMode,
-                    onClick = { viewModel.setSplitTunnelAllowListMode(false) },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    icon = {},
-                ) {
-                    Text("Кроме выбранных")
-                }
-            }
+            SegmentedPillControl(
+                items = listOf(true, false),
+                selectedItem = settings.splitTunnelAllowListMode,
+                itemLabel = { if (it) "Только выбранные" else "Кроме выбранных" },
+                onItemSelected = { viewModel.setSplitTunnelAllowListMode(it) },
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
 

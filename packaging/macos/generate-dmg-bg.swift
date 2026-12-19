@@ -37,11 +37,11 @@ func renderBackground(scale: CGFloat, outputPath: String) {
 
     let colorSpace = CGColorSpaceCreateDeviceRGB()
 
-    // 1. Base dark purple-indigo gradient matching docs/assets/banner.png (#110E1B -> #191428)
+    // 1. Clean soft light Lumix lavender-white gradient (#F8F6FD -> #EFEAF9 -> #E8E1F6)
     let bgColors = [
-        CGColor(colorSpace: colorSpace, components: [0.067, 0.055, 0.106, 1.0])!, // #110E1B
-        CGColor(colorSpace: colorSpace, components: [0.098, 0.078, 0.157, 1.0])!, // #191428
-        CGColor(colorSpace: colorSpace, components: [0.075, 0.059, 0.118, 1.0])!, // #130F1E
+        CGColor(colorSpace: colorSpace, components: [0.973, 0.965, 0.992, 1.0])!, // #F8F6FD
+        CGColor(colorSpace: colorSpace, components: [0.937, 0.918, 0.976, 1.0])!, // #EFEAF9
+        CGColor(colorSpace: colorSpace, components: [0.910, 0.882, 0.965, 1.0])!, // #E8E1F6
     ] as CFArray
     if let bgGrad = CGGradient(colorsSpace: colorSpace, colors: bgColors, locations: [0.0, 0.55, 1.0]) {
         ctx.drawLinearGradient(
@@ -52,26 +52,26 @@ func renderBackground(scale: CGFloat, outputPath: String) {
         )
     }
 
-    // 2. Subtle ambient radial lavender glow in the center-top
+    // 2. Subtle ambient radial lavender glow in the center
     let glowColors = [
-        CGColor(colorSpace: colorSpace, components: [0.58, 0.48, 0.85, 0.16])!,
-        CGColor(colorSpace: colorSpace, components: [0.58, 0.48, 0.85, 0.0])!,
+        CGColor(colorSpace: colorSpace, components: [0.56, 0.36, 0.95, 0.10])!,
+        CGColor(colorSpace: colorSpace, components: [0.56, 0.36, 0.95, 0.0])!,
     ] as CFArray
     if let glow = CGGradient(colorsSpace: colorSpace, colors: glowColors, locations: [0.0, 1.0]) {
         ctx.drawRadialGradient(
             glow,
-            startCenter: CGPoint(x: logicalW * 0.5, y: logicalH * 0.52),
+            startCenter: CGPoint(x: logicalW * 0.5, y: logicalH * 0.48),
             startRadius: 0,
-            endCenter: CGPoint(x: logicalW * 0.5, y: logicalH * 0.52),
-            endRadius: 280,
+            endCenter: CGPoint(x: logicalW * 0.5, y: logicalH * 0.48),
+            endRadius: 270,
             options: [.drawsBeforeStartLocation]
         )
     }
 
-    // 3. Material 3 Expressive scalloped flower watermark (right side, matching banner.png)
-    func drawScallop(center: CGPoint, outerR: CGFloat, innerR: CGFloat, lobes: Int, fillAlpha: CGFloat, strokeAlpha: CGFloat) {
+    // 3. Pure solid-fill puffy Material 3 Expressive scalloped shapes along the edges (zero strokes)
+    func drawScallopFill(center: CGPoint, outerR: CGFloat, innerR: CGFloat, lobes: Int, color: CGColor) {
         let path = CGMutablePath()
-        let steps = lobes * 32
+        let steps = lobes * 36
         for i in 0...steps {
             let t = CGFloat(i) / CGFloat(steps) * 2.0 * .pi
             let r = (outerR + innerR) / 2.0 + (outerR - innerR) / 2.0 * cos(CGFloat(lobes) * t)
@@ -86,26 +86,42 @@ func renderBackground(scale: CGFloat, outputPath: String) {
         path.closeSubpath()
         ctx.saveGState()
         ctx.addPath(path)
-        ctx.setFillColor(CGColor(colorSpace: colorSpace, components: [0.165, 0.133, 0.255, fillAlpha])!)
+        ctx.setFillColor(color)
         ctx.fillPath()
-        ctx.addPath(path)
-        ctx.setStrokeColor(CGColor(colorSpace: colorSpace, components: [0.49, 0.42, 0.68, strokeAlpha])!)
-        ctx.setLineWidth(1.2)
-        ctx.strokePath()
         ctx.restoreGState()
     }
-    drawScallop(center: CGPoint(x: 565, y: 120), outerR: 135, innerR: 112, lobes: 8, fillAlpha: 0.55, strokeAlpha: 0.28)
-    drawScallop(center: CGPoint(x: 65, y: 340), outerR: 92, innerR: 78, lobes: 8, fillAlpha: 0.30, strokeAlpha: 0.16)
 
-    // 4. Signature wavy lavender-to-rose accent line at bottom (matching banner.png)
+    drawScallopFill(
+        center: CGPoint(x: 590, y: 105),
+        outerR: 132,
+        innerR: 112,
+        lobes: 9,
+        color: CGColor(colorSpace: colorSpace, components: [0.51, 0.34, 0.88, 0.085])!
+    )
+    drawScallopFill(
+        center: CGPoint(x: 42, y: 342),
+        outerR: 96,
+        innerR: 80,
+        lobes: 6,
+        color: CGColor(colorSpace: colorSpace, components: [0.51, 0.34, 0.88, 0.07])!
+    )
+    drawScallopFill(
+        center: CGPoint(x: 84, y: 42),
+        outerR: 62,
+        innerR: 52,
+        lobes: 12,
+        color: CGColor(colorSpace: colorSpace, components: [0.80, 0.45, 0.68, 0.07])!
+    )
+
+    // 4. Signature soft wavy lavender-to-rose accent line at bottom
     let wavePath = CGMutablePath()
-    let waveY: CGFloat = 40
+    let waveY: CGFloat = 34
     let waveStartX: CGFloat = 140
-    let waveEndX: CGFloat = 560
+    let waveEndX: CGFloat = 500
     for i in 0...160 {
         let f = CGFloat(i) / 160.0
         let x = waveStartX + (waveEndX - waveStartX) * f
-        let y = waveY + sin(f * 6.0 * .pi) * 7.5
+        let y = waveY + sin(f * 6.0 * .pi) * 6.0
         if i == 0 {
             wavePath.move(to: CGPoint(x: x, y: y))
         } else {
@@ -114,79 +130,65 @@ func renderBackground(scale: CGFloat, outputPath: String) {
     }
     ctx.saveGState()
     ctx.addPath(wavePath)
-    ctx.setLineWidth(2.2)
+    ctx.setLineWidth(2.4)
     ctx.setLineCap(.round)
     ctx.replacePathWithStrokedPath()
     ctx.clip()
     let waveColors = [
-        CGColor(colorSpace: colorSpace, components: [0.55, 0.47, 0.80, 0.0])!,
-        CGColor(colorSpace: colorSpace, components: [0.64, 0.56, 0.88, 0.55])!,
-        CGColor(colorSpace: colorSpace, components: [0.85, 0.62, 0.74, 0.55])!,
-        CGColor(colorSpace: colorSpace, components: [0.85, 0.62, 0.74, 0.0])!,
+        CGColor(colorSpace: colorSpace, components: [0.48, 0.24, 0.92, 0.0])!,
+        CGColor(colorSpace: colorSpace, components: [0.48, 0.24, 0.92, 0.35])!,
+        CGColor(colorSpace: colorSpace, components: [0.78, 0.38, 0.66, 0.35])!,
+        CGColor(colorSpace: colorSpace, components: [0.78, 0.38, 0.66, 0.0])!,
     ] as CFArray
     if let waveGrad = CGGradient(colorsSpace: colorSpace, colors: waveColors, locations: [0.0, 0.25, 0.75, 1.0]) {
         ctx.drawLinearGradient(waveGrad, start: CGPoint(x: waveStartX, y: waveY), end: CGPoint(x: waveEndX, y: waveY), options: [])
     }
     ctx.restoreGState()
 
-    // 5. Subtle rounded icon pedestals behind Lumix.app (x=175) and Applications (x=465)
-    // Note: AppKit/CoreGraphics y=0 is bottom, Finder y=0 is top!
-    // Finder icon center at y=225 => CoreGraphics y = 400 - 225 = 175
+    // 5. Two clean cohesive light squircle cards framing BOTH icon and Finder's black label naturally
     let iconCenterY: CGFloat = logicalH - 225.0
     for cx in [CGFloat(175), CGFloat(465)] {
-        let rect = CGRect(x: cx - 72, y: iconCenterY - 72, width: 144, height: 144)
-        let rpath = CGPath(roundedRect: rect, cornerWidth: 28, cornerHeight: 28, transform: nil)
+        let cardW: CGFloat = 152
+        let cardH: CGFloat = 170
+        let cardRect = CGRect(x: cx - cardW / 2.0, y: iconCenterY - 94, width: cardW, height: cardH)
+        let cardPath = CGPath(roundedRect: cardRect, cornerWidth: 30, cornerHeight: 30, transform: nil)
         ctx.saveGState()
-        ctx.addPath(rpath)
-        ctx.setFillColor(CGColor(colorSpace: colorSpace, components: [0.18, 0.145, 0.275, 0.42])!)
+        ctx.setShadow(offset: CGSize(width: 0, height: -4), blur: 18, color: CGColor(colorSpace: colorSpace, components: [0.22, 0.14, 0.42, 0.08])!)
+        ctx.addPath(cardPath)
+        ctx.setFillColor(CGColor(colorSpace: colorSpace, components: [1.0, 1.0, 1.0, 0.72])!)
         ctx.fillPath()
-        ctx.addPath(rpath)
-        ctx.setStrokeColor(CGColor(colorSpace: colorSpace, components: [0.68, 0.60, 0.90, 0.22])!)
-        ctx.setLineWidth(1.25)
+        ctx.restoreGState()
+
+        ctx.saveGState()
+        ctx.addPath(cardPath)
+        ctx.setStrokeColor(CGColor(colorSpace: colorSpace, components: [0.48, 0.34, 0.80, 0.16])!)
+        ctx.setLineWidth(1.0)
         ctx.strokePath()
         ctx.restoreGState()
     }
 
-    // 6. Center modern glowing arrow pointing right (x=275..365, y=iconCenterY)
+    // 6. Center modern purple-to-rose arrow pointing right
     let arrowStartX: CGFloat = 282
     let arrowEndX: CGFloat = 358
-    let arrowY = iconCenterY
-
-    // Soft glow behind arrow
-    let arrowGlowColors = [
-        CGColor(colorSpace: colorSpace, components: [0.75, 0.64, 0.96, 0.26])!,
-        CGColor(colorSpace: colorSpace, components: [0.75, 0.64, 0.96, 0.0])!,
-    ] as CFArray
-    if let ag = CGGradient(colorsSpace: colorSpace, colors: arrowGlowColors, locations: [0.0, 1.0]) {
-        ctx.drawRadialGradient(
-            ag,
-            startCenter: CGPoint(x: 320, y: arrowY),
-            startRadius: 0,
-            endCenter: CGPoint(x: 320, y: arrowY),
-            endRadius: 56,
-            options: [.drawsBeforeStartLocation]
-        )
-    }
+    let arrowY = iconCenterY - 6
 
     let arrowPath = CGMutablePath()
-    // Shaft
     arrowPath.move(to: CGPoint(x: arrowStartX, y: arrowY))
     arrowPath.addLine(to: CGPoint(x: arrowEndX - 6, y: arrowY))
-    // Arrowhead
-    arrowPath.move(to: CGPoint(x: arrowEndX - 22, y: arrowY + 16))
+    arrowPath.move(to: CGPoint(x: arrowEndX - 20, y: arrowY + 15))
     arrowPath.addLine(to: CGPoint(x: arrowEndX, y: arrowY))
-    arrowPath.addLine(to: CGPoint(x: arrowEndX - 22, y: arrowY - 16))
+    arrowPath.addLine(to: CGPoint(x: arrowEndX - 20, y: arrowY - 15))
 
     ctx.saveGState()
     ctx.addPath(arrowPath)
-    ctx.setLineWidth(5.5)
+    ctx.setLineWidth(5.0)
     ctx.setLineCap(.round)
     ctx.setLineJoin(.round)
     ctx.replacePathWithStrokedPath()
     ctx.clip()
     let arrowColors = [
-        CGColor(colorSpace: colorSpace, components: [0.73, 0.65, 0.97, 1.0])!, // #BAA6F7 lavender
-        CGColor(colorSpace: colorSpace, components: [0.90, 0.67, 0.79, 1.0])!, // #E6ABC9 rose
+        CGColor(colorSpace: colorSpace, components: [0.482, 0.184, 0.969, 1.0])!, // #7B2FF7
+        CGColor(colorSpace: colorSpace, components: [0.722, 0.369, 0.659, 1.0])!, // #B85EA8
     ] as CFArray
     if let aGrad = CGGradient(colorsSpace: colorSpace, colors: arrowColors, locations: [0.0, 1.0]) {
         ctx.drawLinearGradient(
@@ -198,18 +200,18 @@ func renderBackground(scale: CGFloat, outputPath: String) {
     }
     ctx.restoreGState()
 
-    // 7. English header text at top ("Install Lumix" + "Drag Lumix to Applications to install")
+    // 7. Crisp dark plum-indigo header text at top
     let titleStyle = NSMutableParagraphStyle()
     titleStyle.alignment = .center
 
     let titleAttrs: [NSAttributedString.Key: Any] = [
         .font: NSFont.systemFont(ofSize: 28, weight: .bold),
-        .foregroundColor: NSColor(calibratedRed: 0.97, green: 0.96, blue: 1.0, alpha: 1.0),
+        .foregroundColor: NSColor(calibratedRed: 0.122, green: 0.098, blue: 0.200, alpha: 1.0), // #1F1933
         .paragraphStyle: titleStyle,
     ]
     let subtitleAttrs: [NSAttributedString.Key: Any] = [
         .font: NSFont.systemFont(ofSize: 13.5, weight: .medium),
-        .foregroundColor: NSColor(calibratedRed: 0.78, green: 0.75, blue: 0.88, alpha: 0.92),
+        .foregroundColor: NSColor(calibratedRed: 0.357, green: 0.322, blue: 0.447, alpha: 0.92), // #5B5272
         .paragraphStyle: titleStyle,
     ]
 

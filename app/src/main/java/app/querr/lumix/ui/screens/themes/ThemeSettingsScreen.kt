@@ -48,8 +48,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import app.querr.lumix.ui.components.AndroidThemePreviewCategoryGrid
+import app.querr.lumix.ui.components.AppleSlider
+import app.querr.lumix.ui.components.AppleSwitch
+import app.querr.lumix.ui.components.LumixFloatingToastHost
+import app.querr.lumix.ui.components.rememberLumixToastState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -73,8 +76,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.querr.lumix.domain.model.HomeLayoutStyle
 import app.querr.lumix.domain.model.LumixTheme as LumixThemeModel
 import app.querr.lumix.domain.model.SystemThemes
+import app.querr.lumix.ui.components.TactileCard
+import app.querr.lumix.ui.components.TactilePressable
 import app.querr.lumix.ui.theme.AppIconVariant
 import app.querr.lumix.ui.theme.ColorSchemeGenerator
 import app.querr.lumix.ui.theme.LumixTheme
@@ -93,7 +99,7 @@ fun ThemeSettingsScreen(
     val iconUseMonet by viewModel.iconUseMonet.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val toastState = rememberLumixToastState()
 
     val fallbackWallpaperPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -133,7 +139,7 @@ fun ThemeSettingsScreen(
 
     LaunchedEffect(Unit) {
         viewModel.messages.collect { msg ->
-            snackbarHostState.showSnackbar(msg)
+            toastState.show(msg)
         }
     }
 
@@ -145,11 +151,11 @@ fun ThemeSettingsScreen(
     val cardCorner = if (LumixTheme.isExpressive) 24.dp else 12.dp
     val scaffoldBg = if (LumixTheme.hasWallpaper) Color.Transparent else MaterialTheme.colorScheme.surface
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets.safeDrawing,
         containerColor = scaffoldBg,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             LargeTopAppBar(
                 title = { Text("Темы и обои") },
@@ -184,7 +190,7 @@ fun ThemeSettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // App Icon selector card (4 concepts in strict order: 2, 1, 3, 4 + Monet toggle)
@@ -256,76 +262,78 @@ fun ThemeSettingsScreen(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        Slider(
+                        AppleSlider(
                             value = alphaSlider,
-                            onValueChange = { alphaSlider = it },
-                            onValueChangeFinished = { viewModel.setGlobalWallpaperAlpha(alphaSlider) },
+                            onValueChange = {
+                                alphaSlider = it
+                                viewModel.setGlobalWallpaperAlpha(it)
+                            },
                             valueRange = 0.08f..0.60f,
                         )
                     }
                 }
             }
 
-            // Monet (Dynamic Color) toggle card
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(cardCorner),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { viewModel.setUseMonet(!snapshot.useMonet) }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 12.dp),
+            // Home Screen Style selector (3 tactile preview cards)
+            Text(
+                text = "Стиль главного экрана",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HomeLayoutStyle.entries.forEach { style ->
+                    val isSelected = snapshot.homeLayoutStyle == style
+                    TactilePressable(
+                        onClick = { viewModel.selectHomeLayout(style) },
+                        modifier = Modifier.fillMaxWidth(),
+                        containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                        borderColor = if (isSelected) MaterialTheme.colorScheme.primary else LumixTheme.extendedColors.border,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                     ) {
-                        Text(
-                            text = "Динамические цвета (Monet)",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = if (snapshot.useMonet) {
-                                "Палитра Material You адаптируется под обои системы"
-                            } else {
-                                "Фирменная палитра Material You без привязки к обоям системы"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(
+                                    text = style.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = style.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = "Выбрано",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
                     }
-                    Switch(
-                        checked = snapshot.useMonet,
-                        onCheckedChange = viewModel::setUseMonet,
-                    )
                 }
             }
 
-            // Section 1: System Themes (6 presets)
+            // Section 1: Built-in Theme Presets (18 exact HEX themes + System + Android 12+ Monet presets)
             Text(
-                text = "Системные темы",
+                text = "Темы оформления",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SystemThemes.all.forEach { preset ->
-                    ThemeListItemCard(
-                        theme = preset,
-                        useMonet = snapshot.useMonet,
-                        isSelected = snapshot.activeTheme.id == preset.id,
-                        onSelect = { viewModel.selectTheme(preset.id) },
-                        onEdit = null,
-                        onDelete = null,
-                    )
-                }
-            }
+            AndroidThemePreviewCategoryGrid(
+                activeThemeId = snapshot.activeTheme.id,
+                onSelectTheme = viewModel::selectTheme,
+            )
 
             // Section 2: Custom Themes (persisted in DataStore)
             Row(
@@ -377,6 +385,8 @@ fun ThemeSettingsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+    LumixFloatingToastHost(toastState = toastState)
     }
 }
 
@@ -464,8 +474,11 @@ private fun ThemeListItemCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 val styleDesc = buildString {
-                    append(if (theme.isExpressiveMaterialYou) "Material You Expressive" else "Классический строгий")
-                    if (effectiveDynamic) append(" · Monet")
+                    append(
+                        theme.description.ifBlank {
+                            if (theme.isDark) "Пользовательская тёмная тема" else "Пользовательская светлая тема"
+                        },
+                    )
                     if (theme.wallpaperPath != null) append(" · Обои")
                 }
                 Text(
@@ -651,7 +664,7 @@ private fun AppIconSelectorCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(
+                AppleSwitch(
                     checked = iconUseMonet,
                     onCheckedChange = onToggleIconMonet,
                 )

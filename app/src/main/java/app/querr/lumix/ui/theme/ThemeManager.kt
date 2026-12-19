@@ -9,6 +9,8 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import dagger.hilt.android.qualifiers.ApplicationContext
 import app.querr.lumix.data.local.datastore.SettingsDataStore
+import app.querr.lumix.domain.model.AppLanguage
+import app.querr.lumix.domain.model.HomeLayoutStyle
 import app.querr.lumix.domain.model.LumixTheme
 import app.querr.lumix.domain.model.SystemThemes
 import kotlinx.coroutines.Dispatchers
@@ -27,14 +29,18 @@ import javax.inject.Singleton
 import kotlin.math.roundToInt
 
 data class ActiveThemeSnapshot(
-    val activeTheme: LumixTheme = SystemThemes.materialYouSystem,
+    val activeTheme: LumixTheme = SystemThemes.systemAuto,
     val customThemes: List<LumixTheme> = emptyList(),
     val effectiveWallpaperPath: String? = null,
     val effectiveWallpaperAlpha: Float = 0.22f,
-    val useMonet: Boolean = true,
+    val useMonet: Boolean = false,
+    val homeLayoutStyle: HomeLayoutStyle = HomeLayoutStyle.CLASSIC,
+    val hapticsEnabled: Boolean = true,
+    val appLanguage: AppLanguage = AppLanguage.RU,
+    val onboardingCompleted: Boolean = true,
 ) {
     val isMaterialYouStyle: Boolean
-        get() = activeTheme.isExpressiveMaterialYou
+        get() = activeTheme.isDynamic && ColorSchemeGenerator.isMonetSupported()
 }
 
 @Singleton
@@ -51,10 +57,11 @@ class ThemeManager @Inject constructor(
     val themeSnapshotFlow: Flow<ActiveThemeSnapshot> = settingsDataStore.settingsFlow.map { settings ->
         val rawActive = SystemThemes.findById(settings.activeThemeId)
             ?: settings.customThemes.firstOrNull { it.id == settings.activeThemeId }
-            ?: SystemThemes.materialYouSystem
+            ?: SystemThemes.systemAuto
 
-        val effectiveActive = if (!settings.dynamicColor && rawActive.isDynamic) {
-            rawActive.copy(isDynamic = false)
+        // Strictly fall back from Monet to Lumix Dark / Lumix Light on Android < 12
+        val effectiveActive = if (rawActive.isDynamic && !ColorSchemeGenerator.isMonetSupported()) {
+            if (rawActive.isDark) SystemThemes.lumixDark else SystemThemes.lumixLight
         } else {
             rawActive
         }
@@ -73,8 +80,16 @@ class ThemeManager @Inject constructor(
             customThemes = settings.customThemes,
             effectiveWallpaperPath = wallpaperPath,
             effectiveWallpaperAlpha = wallpaperAlpha,
-            useMonet = settings.dynamicColor,
+            useMonet = effectiveActive.isDynamic && ColorSchemeGenerator.isMonetSupported(),
+            homeLayoutStyle = settings.homeLayoutStyle,
+            hapticsEnabled = settings.hapticsEnabled,
+            appLanguage = settings.appLanguage,
+            onboardingCompleted = settings.onboardingCompleted,
         )
+    }
+
+    suspend fun selectHomeLayout(style: HomeLayoutStyle) {
+        settingsDataStore.setHomeLayoutStyle(style)
     }
 
     suspend fun selectTheme(themeId: String) {
