@@ -10,14 +10,14 @@
     "sizeBytes": 91774721
   },
   "androidTv": {
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.2/LumixTV-1.0.2-release.apk",
-    "sha256": "b22195555564d055e6d11bc11e2e93fc18631724909c5c511d39f517967feec9",
-    "sizeBytes": 46250410
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.0.0/LumixTV-2.0.0-release.apk",
+    "sha256": "49b87d418849decfeb34639574cb1ed77b48e8b5b5d9cc36ed4dba5348ae2cb9",
+    "sizeBytes": 46354072
   },
   "windows": {
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.2/Lumix-Windows-Setup.exe",
-    "sha256": "385704e9c9effab1e0ccf216b524bffc1ad145692fbdad32642599274f9677fb",
-    "sizeBytes": 136971363
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.0.0/Lumix-Windows-Setup.exe",
+    "sha256": "4b36824bb884a6edc2fbec35c260f7be1e26e1643744fffbec490d70f447e951",
+    "sizeBytes": 136485147
   },
   "macos": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.2/Lumix-macOS-x64.dmg",
@@ -25,8 +25,8 @@
     "sizeBytes": 159727204
   },
   "linux": {
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v1.0.2/Lumix-Linux-x64.tar.gz",
-    "sha256": "79e70e0406fc319c04e1d67a892fbf50671709fd08fbd19c39b262f4d868d862",
-    "sizeBytes": 152468306
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.0.0/Lumix-Linux-x64.tar.gz",
+    "sha256": "446a1b4f440512db31a3e2e8ac399a1a65ee66ed7a91a5f2734fb69dd0c86efd",
+    "sizeBytes": 151651626
   }
 }
