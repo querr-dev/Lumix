@@ -18,7 +18,7 @@
                 android:translateX="36"
                 android:translateY="36">
 
-                <!-- 1. Squircle frame group (gentle elastic pulse, stays anchored) -->
+                <!-- 1. Squircle frame group (subtle press-back depth pulse so L pops closer to camera) -->
                 <group
                     android:name="squircle_group"
                     android:pivotX="54"
@@ -71,11 +71,11 @@
                     </path>
                 </group>
 
-                <!-- 2. Letter L group (jumps upward with squash-and-stretch) -->
+                <!-- 2. Letter L group (pops forward toward the camera with centered pivot) -->
                 <group
                     android:name="letter_l_group"
                     android:pivotX="54"
-                    android:pivotY="66">
+                    android:pivotY="54">
 
                     <path
                         android:pathData="M42,37 V65 C42,68.5 44.5,71 48,71 H67"
@@ -93,7 +93,7 @@
                         android:strokeWidth="6.4" />
                 </group>
 
-                <!-- 3. Glowing dot group (delayed hop after L) -->
+                <!-- 3. Glowing dot group (delayed pop toward the camera ~100ms after L) -->
                 <group
                     android:name="dot_group"
                     android:pivotX="66.5"
@@ -111,82 +111,75 @@
         </vector>
     </aapt:attr>
 
-    <!-- Squircle subtle pulse -->
+    <!-- Squircle subtle recoil to emphasize 3D depth as L pops toward the viewer -->
     <target android:name="squircle_group">
         <aapt:attr name="android:animation">
             <set android:ordering="together">
                 <objectAnimator
-                    android:duration="160"
+                    android:duration="180"
                     android:interpolator="@android:interpolator/fast_out_slow_in"
                     android:propertyName="scaleX"
                     android:startOffset="100"
                     android:valueFrom="1.0"
-                    android:valueTo="1.035"
+                    android:valueTo="0.955"
                     android:valueType="floatType" />
                 <objectAnimator
-                    android:duration="160"
+                    android:duration="180"
                     android:interpolator="@android:interpolator/fast_out_slow_in"
                     android:propertyName="scaleY"
                     android:startOffset="100"
                     android:valueFrom="1.0"
-                    android:valueTo="1.035"
+                    android:valueTo="0.955"
                     android:valueType="floatType" />
                 <objectAnimator
                     android:duration="260"
                     android:interpolator="@android:interpolator/fast_out_slow_in"
                     android:propertyName="scaleX"
-                    android:startOffset="260"
-                    android:valueFrom="1.035"
-                    android:valueTo="0.985"
+                    android:startOffset="280"
+                    android:valueFrom="0.955"
+                    android:valueTo="1.02"
                     android:valueType="floatType" />
                 <objectAnimator
                     android:duration="260"
                     android:interpolator="@android:interpolator/fast_out_slow_in"
                     android:propertyName="scaleY"
-                    android:startOffset="260"
-                    android:valueFrom="1.035"
-                    android:valueTo="0.985"
+                    android:startOffset="280"
+                    android:valueFrom="0.955"
+                    android:valueTo="1.02"
                     android:valueType="floatType" />
                 <objectAnimator
                     android:duration="220"
                     android:interpolator="@android:interpolator/fast_out_slow_in"
                     android:propertyName="scaleX"
-                    android:startOffset="520"
-                    android:valueFrom="0.985"
+                    android:startOffset="540"
+                    android:valueFrom="1.02"
                     android:valueTo="1.0"
                     android:valueType="floatType" />
                 <objectAnimator
                     android:duration="220"
                     android:interpolator="@android:interpolator/fast_out_slow_in"
                     android:propertyName="scaleY"
-                    android:startOffset="520"
-                    android:valueFrom="0.985"
+                    android:startOffset="540"
+                    android:valueFrom="1.02"
                     android:valueTo="1.0"
                     android:valueType="floatType" />
             </set>
         </aapt:attr>
     </target>
 
-    <!-- Letter L jump with anticipation + stretch + overshoot landing -->
+    <!-- Letter L pops forward toward the camera (anticipation dip -> big zoom -> overshoot settle) -->
     <target android:name="letter_l_group">
         <aapt:attr name="android:animation">
             <set android:ordering="together">
                 <objectAnimator
-                    android:duration="110"
-                    android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:propertyName="translateY"
-                    android:valueFrom="0"
-                    android:valueTo="2.5"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="110"
+                    android:duration="100"
                     android:interpolator="@android:interpolator/fast_out_slow_in"
                     android:propertyName="scaleX"
                     android:valueFrom="1.0"
-                    android:valueTo="1.10"
+                    android:valueTo="0.88"
                     android:valueType="floatType" />
                 <objectAnimator
-                    android:duration="110"
+                    android:duration="100"
                     android:interpolator="@android:interpolator/fast_out_slow_in"
                     android:propertyName="scaleY"
                     android:valueFrom="1.0"
@@ -194,159 +187,111 @@
                     android:valueType="floatType" />
 
                 <objectAnimator
-                    android:duration="230"
-                    android:interpolator="@android:interpolator/decelerate_quad"
-                    android:propertyName="translateY"
-                    android:startOffset="110"
-                    android:valueFrom="2.5"
-                    android:valueTo="-12.0"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="230"
+                    android:duration="250"
                     android:interpolator="@android:interpolator/decelerate_quad"
                     android:propertyName="scaleX"
-                    android:startOffset="110"
-                    android:valueFrom="1.10"
-                    android:valueTo="0.92"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="230"
-                    android:interpolator="@android:interpolator/decelerate_quad"
-                    android:propertyName="scaleY"
-                    android:startOffset="110"
+                    android:startOffset="100"
                     android:valueFrom="0.88"
-                    android:valueTo="1.12"
+                    android:valueTo="1.46"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="250"
+                    android:interpolator="@android:interpolator/decelerate_quad"
+                    android:propertyName="scaleY"
+                    android:startOffset="100"
+                    android:valueFrom="0.88"
+                    android:valueTo="1.46"
                     android:valueType="floatType" />
 
                 <objectAnimator
-                    android:duration="210"
-                    android:interpolator="@android:interpolator/accelerate_quad"
-                    android:propertyName="translateY"
-                    android:startOffset="340"
-                    android:valueFrom="-12.0"
-                    android:valueTo="2.8"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="210"
+                    android:duration="220"
                     android:interpolator="@android:interpolator/accelerate_quad"
                     android:propertyName="scaleX"
-                    android:startOffset="340"
-                    android:valueFrom="0.92"
-                    android:valueTo="1.08"
+                    android:startOffset="350"
+                    android:valueFrom="1.46"
+                    android:valueTo="0.95"
                     android:valueType="floatType" />
                 <objectAnimator
-                    android:duration="210"
+                    android:duration="220"
                     android:interpolator="@android:interpolator/accelerate_quad"
                     android:propertyName="scaleY"
-                    android:startOffset="340"
-                    android:valueFrom="1.12"
-                    android:valueTo="0.92"
+                    android:startOffset="350"
+                    android:valueFrom="1.46"
+                    android:valueTo="0.95"
                     android:valueType="floatType" />
 
                 <objectAnimator
-                    android:duration="200"
-                    android:interpolator="@android:interpolator/overshoot"
-                    android:propertyName="translateY"
-                    android:startOffset="550"
-                    android:valueFrom="2.8"
-                    android:valueTo="0"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="200"
+                    android:duration="210"
                     android:interpolator="@android:interpolator/overshoot"
                     android:propertyName="scaleX"
-                    android:startOffset="550"
-                    android:valueFrom="1.08"
+                    android:startOffset="570"
+                    android:valueFrom="0.95"
                     android:valueTo="1.0"
                     android:valueType="floatType" />
                 <objectAnimator
-                    android:duration="200"
+                    android:duration="210"
                     android:interpolator="@android:interpolator/overshoot"
                     android:propertyName="scaleY"
-                    android:startOffset="550"
-                    android:valueFrom="0.92"
+                    android:startOffset="570"
+                    android:valueFrom="0.95"
                     android:valueTo="1.0"
                     android:valueType="floatType" />
             </set>
         </aapt:attr>
     </target>
 
-    <!-- Dot delayed hop (~100ms after L) -->
+    <!-- Dot delayed pop toward the camera (~100ms after L) -->
     <target android:name="dot_group">
         <aapt:attr name="android:animation">
             <set android:ordering="together">
                 <objectAnimator
-                    android:duration="210"
-                    android:interpolator="@android:interpolator/decelerate_quad"
-                    android:propertyName="translateY"
-                    android:startOffset="210"
-                    android:valueFrom="0"
-                    android:valueTo="-9.0"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="210"
+                    android:duration="220"
                     android:interpolator="@android:interpolator/decelerate_quad"
                     android:propertyName="scaleX"
-                    android:startOffset="210"
+                    android:startOffset="200"
                     android:valueFrom="1.0"
-                    android:valueTo="1.25"
+                    android:valueTo="1.52"
                     android:valueType="floatType" />
                 <objectAnimator
-                    android:duration="210"
+                    android:duration="220"
                     android:interpolator="@android:interpolator/decelerate_quad"
                     android:propertyName="scaleY"
-                    android:startOffset="210"
+                    android:startOffset="200"
                     android:valueFrom="1.0"
-                    android:valueTo="1.25"
+                    android:valueTo="1.52"
                     android:valueType="floatType" />
 
                 <objectAnimator
-                    android:duration="190"
-                    android:interpolator="@android:interpolator/accelerate_quad"
-                    android:propertyName="translateY"
-                    android:startOffset="420"
-                    android:valueFrom="-9.0"
-                    android:valueTo="1.5"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="190"
+                    android:duration="200"
                     android:interpolator="@android:interpolator/accelerate_quad"
                     android:propertyName="scaleX"
                     android:startOffset="420"
-                    android:valueFrom="1.25"
-                    android:valueTo="0.94"
+                    android:valueFrom="1.52"
+                    android:valueTo="0.92"
                     android:valueType="floatType" />
                 <objectAnimator
-                    android:duration="190"
+                    android:duration="200"
                     android:interpolator="@android:interpolator/accelerate_quad"
                     android:propertyName="scaleY"
                     android:startOffset="420"
-                    android:valueFrom="1.25"
-                    android:valueTo="0.94"
+                    android:valueFrom="1.52"
+                    android:valueTo="0.92"
                     android:valueType="floatType" />
 
                 <objectAnimator
-                    android:duration="210"
-                    android:interpolator="@android:interpolator/overshoot"
-                    android:propertyName="translateY"
-                    android:startOffset="610"
-                    android:valueFrom="1.5"
-                    android:valueTo="0"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="210"
+                    android:duration="200"
                     android:interpolator="@android:interpolator/overshoot"
                     android:propertyName="scaleX"
-                    android:startOffset="610"
-                    android:valueFrom="0.94"
+                    android:startOffset="620"
+                    android:valueFrom="0.92"
                     android:valueTo="1.0"
                     android:valueType="floatType" />
                 <objectAnimator
-                    android:duration="210"
+                    android:duration="200"
                     android:interpolator="@android:interpolator/overshoot"
                     android:propertyName="scaleY"
-                    android:startOffset="610"
-                    android:valueFrom="0.94"
+                    android:startOffset="620"
+                    android:valueFrom="0.92"
                     android:valueTo="1.0"
                     android:valueType="floatType" />
             </set>
