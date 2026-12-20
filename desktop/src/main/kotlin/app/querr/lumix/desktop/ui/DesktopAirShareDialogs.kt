@@ -1,5 +1,6 @@
 package app.querr.lumix.desktop.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -41,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -135,6 +138,9 @@ fun DesktopAirShareSendDialog(
 ) {
     val manager = remember { DesktopAirShareManager() }
     val peers by manager.peers.collectAsState()
+    val localIp by manager.localIp.collectAsState()
+    val probesSent by manager.probesSent.collectAsState()
+    val statusError by manager.statusError.collectAsState()
     val scope = rememberCoroutineScope()
     val s = LumixDesktopStrings
     val isEn = s === DesktopStringsEn
@@ -144,6 +150,9 @@ fun DesktopAirShareSendDialog(
     var sendingPeerId by remember { mutableStateOf<String?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var delivered by remember { mutableStateOf(false) }
+    var showDirectInput by remember { mutableStateOf(false) }
+    var directEndpoint by remember { mutableStateOf("") }
+    var directToken by remember { mutableStateOf("") }
 
     DisposableEffect(Unit) {
         manager.startDiscovery()
@@ -381,6 +390,70 @@ fun DesktopAirShareSendDialog(
                     }
                 }
 
+                // Direct IP fallback (bypasses router multicast/broadcast isolation)
+                TextButton(
+                    onClick = { showDirectInput = !showDirectInput },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                ) {
+                    Text(
+                        text = when {
+                            isEn -> if (showDirectInput) "Hide connect by IP" else "Connect by IP"
+                            isZh -> if (showDirectInput) "隐藏按 IP 连接" else "按 IP 连接"
+                            isAr -> if (showDirectInput) "إخفاء الاتصال عبر IP" else "الاتصال عبر IP"
+                            else -> if (showDirectInput) "Скрыть подключение по IP" else "Подключиться по IP"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+
+                AnimatedVisibility(visible = showDirectInput) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = directEndpoint,
+                            onValueChange = { directEndpoint = it },
+                            label = { Text(if (isEn) "Receiver IP:port" else if (isZh) "接收端 IP:端口" else if (isAr) "IP:منفذ المستلم" else "IP:порт получателя") },
+                            placeholder = { Text("192.168.1.42:54321") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = directToken,
+                            onValueChange = { directToken = it },
+                            label = { Text(if (isEn) "Token (optional)" else if (isZh) "令牌（可选）" else if (isAr) "الرمز (اختياري)" else "Токен (необязательно)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Button(
+                            onClick = {
+                                val parts = directEndpoint.trim().split(":")
+                                val host = parts.getOrNull(0)?.trim().orEmpty()
+                                val port = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: 0
+                                if (host.isBlank() || port <= 0 || sendingPeerId != null) {
+                                    statusMessage = if (isEn) "Enter address as IP:port" else "Укажите адрес в формате IP:порт"
+                                    return@Button
+                                }
+                                sendingPeerId = "direct"
+                                statusMessage = null
+                                delivered = false
+                                scope.launch {
+                                    manager.sendToDirect(host, port, directToken, type, title, data)
+                                        .onSuccess {
+                                            delivered = true
+                                            statusMessage = if (isEn) "Sent to $host:$port" else "Отправлено на $host:$port"
+                                        }
+                                        .onFailure { err ->
+                                            statusMessage = "${if (isEn) "Error" else "Ошибка"}: ${err.message ?: "нет ответа"}"
+                                        }
+                                    sendingPeerId = null
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(if (isEn) "Send by IP" else if (isZh) "按 IP 发送" else if (isAr) "إرسال عبر IP" else "Отправить по IP")
+                        }
+                    }
+                }
+
                 statusMessage?.let { msg ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -401,6 +474,17 @@ fun DesktopAirShareSendDialog(
                         )
                     }
                 }
+
+                // Compact diagnostic line
+                Text(
+                    text = buildString {
+                        append("IP: ${localIp ?: "—"} · PROBE: $probesSent")
+                        if (!statusError.isNullOrBlank()) append(" · $statusError")
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = if (statusError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                )
             }
         },
         confirmButton = {
@@ -419,6 +503,10 @@ fun DesktopAirShareReceiveDialog(
 ) {
     val manager = remember { DesktopAirShareManager() }
     val incoming by manager.incoming.collectAsState()
+    val localIp by manager.localIp.collectAsState()
+    val listenPort by manager.listenPort.collectAsState()
+    val activeMode by manager.activeMode.collectAsState()
+    val statusError by manager.statusError.collectAsState()
     val s = LumixDesktopStrings
     val isEn = s === DesktopStringsEn
     val isZh = s === DesktopStringsZh
@@ -661,6 +749,22 @@ fun DesktopAirShareReceiveDialog(
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    // Compact diagnostic line
+                    Text(
+                        text = buildString {
+                            if (!localIp.isNullOrBlank() && listenPort > 0) {
+                                append("$localIp:$listenPort")
+                            } else {
+                                append("IP: —")
+                            }
+                            if (activeMode.isNotBlank()) append(" · $activeMode")
+                            if (!statusError.isNullOrBlank()) append(" · $statusError")
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = if (statusError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                     )
                 }
             },

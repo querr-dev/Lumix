@@ -80,6 +80,12 @@ for bin in sing-box xray; do
   fi
 done
 
+# Ad-hoc sign with network client/server entitlements so macOS Local Network / Bonjour works reliably
+if [[ -f "$ROOT_DIR/desktop/macos-entitlements.plist" ]]; then
+  echo "    Signing Lumix.app with Local Network entitlements..."
+  codesign --force --deep --sign - --entitlements "$ROOT_DIR/desktop/macos-entitlements.plist" "$APP_BUNDLE" || true
+fi
+
 echo "==> [5/5] Building styled distributable DMG..."
 BG_TIFF="$ROOT_DIR/packaging/macos/dmg-background.tiff"
 if [[ ! -f "$BG_TIFF" ]]; then

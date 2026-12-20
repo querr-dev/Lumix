@@ -85,6 +85,7 @@ compose.desktop {
                 packageName = "Lumix"
                 dockName = "Lumix"
                 iconFile.set(project.file("src/main/resources/lumix.icns"))
+                entitlementsFile.set(project.file("macos-entitlements.plist"))
                 appCategory = "public.app-category.utilities"
                 infoPlist {
                     extraKeysRawXml = """

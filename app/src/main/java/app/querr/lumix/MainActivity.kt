@@ -4,6 +4,8 @@ import android.app.UiModeManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.animation.AccelerateDecelerateInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -41,8 +43,32 @@ class MainActivity : ComponentActivity() {
     private var pendingAutoConnect by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splashStartUptime = SystemClock.uptimeMillis()
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+
+        // Hold splash non-blockingly so the Android 12+ AVD jump animation isn't skipped by fast Compose startup.
+        val minSplashMs = 860L
+        splashScreen.setKeepOnScreenCondition {
+            SystemClock.uptimeMillis() - splashStartUptime < minSplashMs
+        }
+        splashScreen.setOnExitAnimationListener { splashScreenView ->
+            val iconStart = splashScreenView.iconAnimationStartMillis
+            val iconDuration = splashScreenView.iconAnimationDurationMillis
+            val remainingMs = if (iconStart > 0L && iconDuration > 0L) {
+                (iconStart + iconDuration - System.currentTimeMillis()).coerceIn(0L, 1_200L)
+            } else {
+                (minSplashMs - (SystemClock.uptimeMillis() - splashStartUptime)).coerceAtLeast(0L)
+            }
+            splashScreenView.view.postDelayed({
+                splashScreenView.view.animate()
+                    .alpha(0f)
+                    .setDuration(200L)
+                    .setInterpolator(AccelerateDecelerateInterpolator())
+                    .withEndAction { splashScreenView.remove() }
+                    .start()
+            }, remainingMs)
+        }
         enableEdgeToEdge()
 
         pendingDeepLink = extractProxyDeepLink(intent)

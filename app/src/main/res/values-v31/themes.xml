@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Lumix.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#F5F3FA</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_lumix_splash</item>
+        <item name="windowSplashScreenAnimationDuration">900</item>
+        <item name="postSplashScreenTheme">@style/Theme.Lumix</item>
+    </style>
+</resources>

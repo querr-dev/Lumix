@@ -12,7 +12,6 @@ import android.util.Base64
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -31,8 +30,10 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.MulticastSocket
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
@@ -45,6 +46,7 @@ import java.security.spec.ECGenParameterSpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
 import javax.crypto.spec.GCMParameterSpec
@@ -62,11 +64,12 @@ data class AirSharePayload(
 @Serializable
 data class AirShareAnnouncement(
     val v: Int = 1,
+    val kind: String = "beacon", // "beacon" | "probe" | "reply"
     val id: String,
-    val name: String,
-    val platform: String,
-    val port: Int,
-    val token: String,
+    val name: String = "",
+    val platform: String = "",
+    val port: Int = 0,
+    val token: String = "",
 )
 
 data class AirSharePeer(
@@ -77,6 +80,13 @@ data class AirSharePeer(
     val port: Int,
     val token: String,
     val lastSeenMs: Long = System.currentTimeMillis(),
+)
+
+private data class AndroidLanInterface(
+    val name: String,
+    val nif: NetworkInterface,
+    val localIpv4: Inet4Address,
+    val broadcast: InetAddress?,
 )
 
 @Serializable
@@ -133,7 +143,9 @@ object AirShareCrypto {
 /**
  * Cross-platform LAN "По воздуху" discovery & ECDH+AES-GCM encrypted transfer engine for Android.
  * Wire-compatible with Desktop (`DesktopAirShare.kt`):
- * - mDNS service type `_lumix-share._tcp.` + UDP broadcast fallback on port `45454`
+ * - mDNS service type `_lumix-share._tcp.` (Android 14+ `registerServiceInfoCallback`)
+ * - UDP port `45454` with interface-bound subnet broadcast + multicast `239.255.45.54`
+ * - Symmetric active `PROBE` + direct unicast reply
  * - Acquires WifiManager.MulticastLock strictly while active and releases immediately in [stopAll]
  */
 class AndroidAirShareManager(private val context: Context) {
@@ -141,16 +153,19 @@ class AndroidAirShareManager(private val context: Context) {
     companion object {
         const val SERVICE_TYPE = "_lumix-share._tcp."
         const val UDP_DISCOVERY_PORT = 45454
+        const val MULTICAST_GROUP = "239.255.45.54"
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     }
 
     private val deviceId = UUID.randomUUID().toString().take(8)
     private val deviceName: String = "${Build.MANUFACTURER} ${Build.MODEL}".trim().ifBlank { "Android" }
+    private val nsdExecutor = Executors.newSingleThreadExecutor()
 
     private var scope: CoroutineScope? = null
     private var multicastLock: WifiManager.MulticastLock? = null
     private var serverSocket: ServerSocket? = null
     private var udpListenSocket: DatagramSocket? = null
+    private var multicastSocket: MulticastSocket? = null
     private var nsdManager: NsdManager? = null
     private var registrationListener: NsdManager.RegistrationListener? = null
     private var discoveryListener: NsdManager.DiscoveryListener? = null
@@ -171,6 +186,21 @@ class AndroidAirShareManager(private val context: Context) {
     private val _statusError = MutableStateFlow<String?>(null)
     val statusError: StateFlow<String?> = _statusError.asStateFlow()
 
+    private val _localIp = MutableStateFlow<String?>(null)
+    val localIp: StateFlow<String?> = _localIp.asStateFlow()
+
+    private val _listenPort = MutableStateFlow(0)
+    val listenPort: StateFlow<Int> = _listenPort.asStateFlow()
+
+    private val _pairingToken = MutableStateFlow("")
+    val pairingToken: StateFlow<String> = _pairingToken.asStateFlow()
+
+    private val _probesSent = MutableStateFlow(0)
+    val probesSent: StateFlow<Int> = _probesSent.asStateFlow()
+
+    private val _activeMode = MutableStateFlow("")
+    val activeMode: StateFlow<String> = _activeMode.asStateFlow()
+
     private fun log(msg: String) {
         Log.i("LumixAirShare", "[AirShare] $msg")
     }
@@ -188,12 +218,99 @@ class AndroidAirShareManager(private val context: Context) {
     private fun isLanInterface(nif: NetworkInterface): Boolean {
         val name = nif.name.orEmpty().lowercase()
         if (!nif.isUp || nif.isLoopback || nif.isPointToPoint) return false
-        val excluded = listOf("tun", "utun", "tap", "wg", "p2p", "docker", "br-", "veth", "rmnet", "ccmni", "dummy")
+        val excluded = listOf("tun", "utun", "tap", "wg", "p2p", "docker", "br-", "veth", "rmnet", "ccmni", "dummy", "bridge")
         return excluded.none { name.startsWith(it) }
+    }
+
+    private fun collectLanInterfaces(): List<AndroidLanInterface> {
+        val result = mutableListOf<AndroidLanInterface>()
+        runCatching {
+            val ifaces = NetworkInterface.getNetworkInterfaces()
+            while (ifaces != null && ifaces.hasMoreElements()) {
+                val nif = ifaces.nextElement()
+                if (!isLanInterface(nif)) continue
+                for (ia in nif.interfaceAddresses) {
+                    val addr = ia.address
+                    if (addr is Inet4Address && !addr.isLoopbackAddress && !addr.isLinkLocalAddress) {
+                        result.add(AndroidLanInterface(nif.name, nif, addr, ia.broadcast))
+                    }
+                }
+            }
+        }
+        return result
+    }
+
+    private fun sendUdpAcrossLan(
+        bytes: ByteArray,
+        lanIfaces: List<AndroidLanInterface>,
+        wifiNet: Network?,
+        targetPort: Int = UDP_DISCOVERY_PORT,
+        reuseSocket: DatagramSocket? = null,
+    ): Boolean {
+        var sentAny = false
+        val mcast = runCatching { InetAddress.getByName(MULTICAST_GROUP) }.getOrNull()
+        val globalBcast = runCatching { InetAddress.getByName("255.255.255.255") }.getOrNull()
+
+        if (lanIfaces.isNotEmpty()) {
+            for (li in lanIfaces) {
+                runCatching {
+                    val sock = reuseSocket
+                    if (sock != null && !sock.isClosed) {
+                        sock.broadcast = true
+                        li.broadcast?.let { bcast ->
+                            runCatching {
+                                sock.send(DatagramPacket(bytes, bytes.size, bcast, targetPort))
+                                sentAny = true
+                            }
+                        }
+                        mcast?.let { mg ->
+                            runCatching {
+                                sock.send(DatagramPacket(bytes, bytes.size, mg, targetPort))
+                                sentAny = true
+                            }
+                        }
+                    } else {
+                        DatagramSocket(InetSocketAddress(li.localIpv4, 0)).use { ds ->
+                            ds.broadcast = true
+                            runCatching { wifiNet?.bindSocket(ds) }
+                            li.broadcast?.let { bcast ->
+                                runCatching {
+                                    ds.send(DatagramPacket(bytes, bytes.size, bcast, targetPort))
+                                    sentAny = true
+                                }
+                            }
+                            mcast?.let { mg ->
+                                runCatching {
+                                    ds.send(DatagramPacket(bytes, bytes.size, mg, targetPort))
+                                    sentAny = true
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!sentAny && globalBcast != null) {
+            runCatching {
+                DatagramSocket().use { ds ->
+                    ds.broadcast = true
+                    runCatching { wifiNet?.bindSocket(ds) }
+                    ds.send(DatagramPacket(bytes, bytes.size, globalBcast, targetPort))
+                    sentAny = true
+                }
+            }
+        }
+        return sentAny
     }
 
     fun dismissIncoming() {
         _incomingPayload.value = null
+    }
+
+    fun reportError(message: String) {
+        _statusError.value = message
+        log("uiError=$message")
     }
 
     private fun acquireMulticastLock() {
@@ -220,14 +337,22 @@ class AndroidAirShareManager(private val context: Context) {
     fun startReceiver() {
         stopAll()
         acquireMulticastLock()
+        _statusError.value = null
         val newScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope = newScope
         _isReceiving.value = true
 
         val oneTimeToken = UUID.randomUUID().toString().replace("-", "").take(16)
+        _pairingToken.value = oneTimeToken
 
         newScope.launch {
             val wifiNet = findPhysicalWifiNetwork()
+            val lanIfaces = collectLanInterfaces()
+            _localIp.value = lanIfaces.firstOrNull()?.localIpv4?.hostAddress
+            if (lanIfaces.isEmpty()) {
+                _statusError.value = "Нет активного Wi-Fi подключения"
+            }
+
             val ss = runCatching {
                 ServerSocket().apply {
                     reuseAddress = true
@@ -237,9 +362,12 @@ class AndroidAirShareManager(private val context: Context) {
                 log("listen=err (${err.message ?: err.javaClass.simpleName})")
                 _statusError.value = err.message ?: err.javaClass.simpleName
             }.getOrNull() ?: return@launch
+
             serverSocket = ss
             val port = ss.localPort
-            log("listen=0.0.0.0:$port multicastLock=${multicastLock?.isHeld == true} wifiNet=${wifiNet != null}")
+            _listenPort.value = port
+            _activeMode.value = "mDNS / UDP · ожидание"
+            log("listen=0.0.0.0:$port ip=${_localIp.value ?: "?"} multicastLock=${multicastLock?.isHeld == true} wifiNet=${wifiNet != null}")
 
             // 1. Register mDNS via NsdManager
             runCatching {
@@ -256,8 +384,12 @@ class AndroidAirShareManager(private val context: Context) {
                     setAttribute("token", oneTimeToken)
                 }
                 val listener = object : NsdManager.RegistrationListener {
-                    override fun onServiceRegistered(serviceInfo: NsdServiceInfo) = Unit
-                    override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
+                    override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
+                        log("nsd registered=${serviceInfo.serviceName}")
+                    }
+                    override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                        log("nsd register failed code=$errorCode")
+                    }
                     override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) = Unit
                     override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
                 }
@@ -265,48 +397,92 @@ class AndroidAirShareManager(private val context: Context) {
                 mgr?.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
             }
 
-            // 2. Periodic UDP broadcast fallback every 1.5s
-            launch {
-                val ann = json.encodeToString(
-                    AirShareAnnouncement(
-                        id = deviceId,
-                        name = deviceName,
-                        platform = "android",
-                        port = port,
-                        token = oneTimeToken,
-                    ),
-                ).toByteArray(Charsets.UTF_8)
+            val beaconBytes = json.encodeToString(
+                AirShareAnnouncement(
+                    kind = "beacon",
+                    id = deviceId,
+                    name = deviceName,
+                    platform = "android",
+                    port = port,
+                    token = oneTimeToken,
+                ),
+            ).toByteArray(Charsets.UTF_8)
 
+            val replyBytes = json.encodeToString(
+                AirShareAnnouncement(
+                    kind = "reply",
+                    id = deviceId,
+                    name = deviceName,
+                    platform = "android",
+                    port = port,
+                    token = oneTimeToken,
+                ),
+            ).toByteArray(Charsets.UTF_8)
+
+            // 2. Periodic UDP beacon every 1.0s on interface-bound subnet broadcast + multicast
+            launch {
+                while (isActive && !ss.isClosed) {
+                    val ifacesNow = collectLanInterfaces()
+                    _localIp.value = ifacesNow.firstOrNull()?.localIpv4?.hostAddress
+                    sendUdpAcrossLan(beaconBytes, ifacesNow, wifiNet)
+                    delay(1_000L)
+                }
+            }
+
+            // 3. Listen for incoming UDP PROBE packets and answer directly via UNICAST
+            launch {
                 runCatching {
-                    DatagramSocket().use { ds ->
-                        ds.broadcast = true
-                        runCatching { wifiNet?.bindSocket(ds) }
-                        while (isActive && !ss.isClosed) {
-                            val targets = buildSet {
-                                add(InetAddress.getByName("255.255.255.255"))
+                    val ds = DatagramSocket(null).apply {
+                        reuseAddress = true
+                        bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), UDP_DISCOVERY_PORT))
+                        soTimeout = 1_000
+                    }
+                    runCatching { wifiNet?.bindSocket(ds) }
+                    udpListenSocket = ds
+
+                    val mcast = runCatching {
+                        val group = InetAddress.getByName(MULTICAST_GROUP)
+                        MulticastSocket(null).apply {
+                            reuseAddress = true
+                            soTimeout = 1_000
+                            bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), UDP_DISCOVERY_PORT))
+                            lanIfaces.forEach { li ->
+                                runCatching { joinGroup(InetSocketAddress(group, UDP_DISCOVERY_PORT), li.nif) }
+                            }
+                        }
+                    }.getOrNull()
+                    multicastSocket = mcast
+
+                    val buf = ByteArray(2048)
+                    while (isActive && !ds.isClosed && !ss.isClosed) {
+                        val pkt = DatagramPacket(buf, buf.size)
+                        val got = runCatching { ds.receive(pkt); true }.getOrDefault(false)
+                        if (got) {
+                            val raw = String(pkt.data, 0, pkt.length, Charsets.UTF_8)
+                            val msg = runCatching { json.decodeFromString<AirShareAnnouncement>(raw) }.getOrNull()
+                            if (msg != null && msg.id != deviceId && msg.kind == "probe") {
+                                val srcAddr = pkt.address ?: continue
+                                val srcPort = pkt.port
                                 runCatching {
-                                    val ifaces = NetworkInterface.getNetworkInterfaces()
-                                    while (ifaces != null && ifaces.hasMoreElements()) {
-                                        val nif = ifaces.nextElement()
-                                        if (!isLanInterface(nif)) continue
-                                        nif.interfaceAddresses.forEach { ia ->
-                                            ia.broadcast?.let { add(it) }
+                                    DatagramSocket().use { rs ->
+                                        runCatching { wifiNet?.bindSocket(rs) }
+                                        rs.send(DatagramPacket(replyBytes, replyBytes.size, srcAddr, srcPort))
+                                        if (srcPort != UDP_DISCOVERY_PORT) {
+                                            rs.send(DatagramPacket(replyBytes, replyBytes.size, srcAddr, UDP_DISCOVERY_PORT))
                                         }
                                     }
+                                    log("probe from ${srcAddr.hostAddress}:$srcPort -> unicast reply sent")
                                 }
                             }
-                            targets.forEach { addr ->
-                                runCatching { ds.send(DatagramPacket(ann, ann.size, addr, UDP_DISCOVERY_PORT)) }
-                            }
-                            delay(1_500L)
                         }
                     }
                 }
             }
 
-            // 3. Accept incoming encrypted TCP transfers
+            // 4. Accept incoming encrypted TCP transfers
             while (isActive && !ss.isClosed) {
                 val client = runCatching { ss.accept() }.getOrNull() ?: break
+                log("tcp accept from ${client.inetAddress?.hostAddress}:${client.port}")
                 launch { handleIncomingClient(client, oneTimeToken) }
             }
         }
@@ -320,7 +496,7 @@ class AndroidAirShareManager(private val context: Context) {
 
             val helloRaw = reader.readLine() ?: return
             val hello = runCatching { json.decodeFromString<HandshakeClientHello>(helloRaw) }.getOrNull() ?: return
-            if (hello.token != expectedToken) {
+            if (expectedToken.isNotBlank() && hello.token.isNotBlank() && hello.token != expectedToken) {
                 writer.write(json.encodeToString(HandshakeServerHello(ok = false)) + "\n")
                 writer.flush()
                 return
@@ -346,78 +522,183 @@ class AndroidAirShareManager(private val context: Context) {
     }
 
     /**
-     * Discovers active Lumix AirShare receivers on the local network via mDNS + UDP broadcast.
+     * Discovers active Lumix AirShare receivers via mDNS (Android 14+ safe API) + active UDP PROBE/unicast.
      */
     fun startDiscovery() {
         stopAll()
         acquireMulticastLock()
         peerMap.clear()
         _peers.value = emptyList()
+        _statusError.value = null
+        _probesSent.value = 0
         val newScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope = newScope
         _isDiscovering.value = true
+        _activeMode.value = "mDNS / UDP PROBE"
 
         // 1. mDNS discovery
         runCatching {
             val mgr = context.getSystemService(Context.NSD_SERVICE) as? NsdManager
             nsdManager = mgr
             val listener = object : NsdManager.DiscoveryListener {
-                override fun onDiscoveryStarted(regType: String) = Unit
+                override fun onDiscoveryStarted(regType: String) {
+                    log("nsd discovery started: $regType")
+                }
+
                 override fun onServiceFound(service: NsdServiceInfo) {
                     if (!service.serviceType.contains("lumix-share")) return
-                    runCatching {
-                        mgr?.resolveService(service, object : NsdManager.ResolveListener {
-                            override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
-                            override fun onServiceResolved(resolved: NsdServiceInfo) {
-                                val host = resolved.host?.hostAddress ?: return
-                                val attrs = resolved.attributes
-                                val id = attrs["id"]?.toString(Charsets.UTF_8) ?: resolved.serviceName
-                                if (id == deviceId) return
-                                val name = attrs["name"]?.toString(Charsets.UTF_8) ?: resolved.serviceName
-                                val platform = attrs["platform"]?.toString(Charsets.UTF_8) ?: "unknown"
-                                val token = attrs["token"]?.toString(Charsets.UTF_8) ?: return
-                                recordPeer(AirSharePeer(id, name, platform, host, resolved.port, token))
-                            }
-                        })
+                    log("nsd found: ${service.serviceName}")
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        runCatching {
+                            mgr?.registerServiceInfoCallback(
+                                service,
+                                nsdExecutor,
+                                object : NsdManager.ServiceInfoCallback {
+                                    override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
+                                        log("nsd callback failed code=$errorCode")
+                                    }
+                                    override fun onServiceUpdated(serviceInfo: NsdServiceInfo) {
+                                        handleResolvedService(serviceInfo)
+                                    }
+                                    override fun onServiceLost() = Unit
+                                    override fun onServiceInfoCallbackUnregistered() = Unit
+                                },
+                            )
+                        }
+                    } else {
+                        runCatching {
+                            @Suppress("DEPRECATION")
+                            mgr?.resolveService(
+                                service,
+                                object : NsdManager.ResolveListener {
+                                    override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                                        log("nsd resolve failed code=$errorCode")
+                                    }
+                                    override fun onServiceResolved(resolved: NsdServiceInfo) {
+                                        handleResolvedService(resolved)
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
+
                 override fun onServiceLost(service: NsdServiceInfo) = Unit
                 override fun onDiscoveryStopped(serviceType: String) = Unit
-                override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+                override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                    log("nsd start discovery failed code=$errorCode")
+                }
                 override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
             }
             discoveryListener = listener
             mgr?.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
         }
 
-        // 2. UDP broadcast listener fallback on port 45454
+        // 2. Active UDP PROBE + listener (subnet broadcast + multicast + direct unicast reply)
         newScope.launch {
+            val wifiNet = findPhysicalWifiNetwork()
+            val lanIfaces = collectLanInterfaces()
+            _localIp.value = lanIfaces.firstOrNull()?.localIpv4?.hostAddress
+            if (lanIfaces.isEmpty()) {
+                _statusError.value = "Нет активного Wi-Fi подключения"
+            }
+
+            val probeBytes = json.encodeToString(
+                AirShareAnnouncement(
+                    kind = "probe",
+                    id = deviceId,
+                    name = deviceName,
+                    platform = "android",
+                ),
+            ).toByteArray(Charsets.UTF_8)
+
+            // Probe socket receives direct unicast replies even if UDP 45454 is busy
+            launch {
+                val ps = runCatching {
+                    val li = lanIfaces.firstOrNull()
+                    val sock = if (li != null) {
+                        DatagramSocket(InetSocketAddress(li.localIpv4, 0))
+                    } else {
+                        DatagramSocket()
+                    }
+                    sock.broadcast = true
+                    sock.soTimeout = 500
+                    runCatching { wifiNet?.bindSocket(sock) }
+                    sock
+                }.getOrNull()
+
+                if (ps != null) {
+                    launch {
+                        val buf = ByteArray(2048)
+                        while (isActive && !ps.isClosed) {
+                            val pkt = DatagramPacket(buf, buf.size)
+                            val got = runCatching { ps.receive(pkt); true }.getOrDefault(false)
+                            if (got) handleIncomingAnnouncement(pkt)
+                        }
+                    }
+                }
+
+                try {
+                    while (isActive) {
+                        val ifacesNow = collectLanInterfaces()
+                        _localIp.value = ifacesNow.firstOrNull()?.localIpv4?.hostAddress
+                        val sent = sendUdpAcrossLan(probeBytes, ifacesNow, wifiNet, UDP_DISCOVERY_PORT, ps)
+                        if (sent) {
+                            _probesSent.value = _probesSent.value + 1
+                        }
+                        delay(1_200L)
+                    }
+                } finally {
+                    runCatching { ps?.close() }
+                }
+            }
+
             runCatching {
-                val wifiNet = findPhysicalWifiNetwork()
                 val ds = DatagramSocket(null).apply {
                     reuseAddress = true
                     bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), UDP_DISCOVERY_PORT))
-                    soTimeout = 1_500
+                    soTimeout = 1_000
                 }
                 runCatching { wifiNet?.bindSocket(ds) }
                 udpListenSocket = ds
-                log("discover=udp:0.0.0.0:$UDP_DISCOVERY_PORT multicastLock=${multicastLock?.isHeld == true} wifiNet=${wifiNet != null}")
+                log("discover=udp:0.0.0.0:$UDP_DISCOVERY_PORT ip=${_localIp.value ?: "?"} multicastLock=${multicastLock?.isHeld == true} wifiNet=${wifiNet != null}")
                 val buf = ByteArray(2048)
                 while (isActive && !ds.isClosed) {
                     val pkt = DatagramPacket(buf, buf.size)
                     val got = runCatching { ds.receive(pkt); true }.getOrDefault(false)
-                    if (got) {
-                        val raw = String(pkt.data, 0, pkt.length, Charsets.UTF_8)
-                        val ann = runCatching { json.decodeFromString<AirShareAnnouncement>(raw) }.getOrNull()
-                        if (ann != null && ann.id != deviceId && ann.port > 0) {
-                            val host = pkt.address?.hostAddress ?: continue
-                            recordPeer(AirSharePeer(ann.id, ann.name, ann.platform, host, ann.port, ann.token))
-                        }
-                    }
+                    if (got) handleIncomingAnnouncement(pkt)
                     pruneStalePeers()
                 }
+            }.onFailure { err ->
+                log("udp discover err=${err.message ?: err.javaClass.simpleName}")
+                _statusError.value = err.message ?: err.javaClass.simpleName
             }
         }
+    }
+
+    private fun handleResolvedService(resolved: NsdServiceInfo) {
+        val hostAddr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            resolved.hostAddresses.firstOrNull { it is Inet4Address }?.hostAddress
+                ?: resolved.hostAddresses.firstOrNull()?.hostAddress
+        } else {
+            @Suppress("DEPRECATION")
+            resolved.host?.hostAddress
+        } ?: return
+        val attrs = resolved.attributes
+        val id = attrs["id"]?.toString(Charsets.UTF_8) ?: resolved.serviceName
+        if (id == deviceId) return
+        val name = attrs["name"]?.toString(Charsets.UTF_8)?.replace("_", " ") ?: resolved.serviceName
+        val platform = attrs["platform"]?.toString(Charsets.UTF_8) ?: "unknown"
+        val token = attrs["token"]?.toString(Charsets.UTF_8) ?: ""
+        recordPeer(AirSharePeer(id, name, platform, hostAddr, resolved.port, token))
+    }
+
+    private fun handleIncomingAnnouncement(pkt: DatagramPacket) {
+        val raw = String(pkt.data, 0, pkt.length, Charsets.UTF_8)
+        val ann = runCatching { json.decodeFromString<AirShareAnnouncement>(raw) }.getOrNull() ?: return
+        if (ann.id == deviceId || ann.port <= 0 || ann.kind == "probe") return
+        val host = pkt.address?.hostAddress ?: return
+        recordPeer(AirSharePeer(ann.id, ann.name, ann.platform, host, ann.port, ann.token))
     }
 
     private fun recordPeer(peer: AirSharePeer) {
@@ -432,6 +713,27 @@ class AndroidAirShareManager(private val context: Context) {
             _peers.value = peerMap.values.sortedBy { it.name.lowercase() }
         }
     }
+
+    suspend fun sendToDirect(
+        host: String,
+        port: Int,
+        token: String,
+        type: String,
+        title: String,
+        data: String,
+    ): Result<Unit> = sendToPeer(
+        AirSharePeer(
+            id = "direct-$host-$port",
+            name = "$host:$port",
+            platform = "unknown",
+            host = host.trim(),
+            port = port,
+            token = token.trim(),
+        ),
+        type,
+        title,
+        data,
+    )
 
     /**
      * Encrypts and sends [payload] to [peer] over a one-time ECDH + AES-256-GCM TCP session.
@@ -494,6 +796,8 @@ class AndroidAirShareManager(private val context: Context) {
         serverSocket = null
         runCatching { udpListenSocket?.close() }
         udpListenSocket = null
+        runCatching { multicastSocket?.close() }
+        multicastSocket = null
         scope?.cancel()
         scope = null
         releaseMulticastLock()

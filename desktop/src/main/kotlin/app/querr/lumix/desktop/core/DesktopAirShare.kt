@@ -21,11 +21,15 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.MulticastSocket
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.StandardSocketOptions
+import java.nio.channels.DatagramChannel
 import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -53,11 +57,12 @@ data class DesktopAirSharePayload(
 @Serializable
 private data class DesktopAirShareAnnouncement(
     val v: Int = 1,
+    val kind: String = "beacon", // "beacon" | "probe" | "reply"
     val id: String,
-    val name: String,
-    val platform: String,
-    val port: Int,
-    val token: String,
+    val name: String = "",
+    val platform: String = "",
+    val port: Int = 0,
+    val token: String = "",
 )
 
 data class DesktopAirSharePeer(
@@ -68,6 +73,13 @@ data class DesktopAirSharePeer(
     val port: Int,
     val token: String,
     val lastSeenMs: Long = System.currentTimeMillis(),
+)
+
+private data class DesktopLanInterface(
+    val name: String,
+    val nif: NetworkInterface,
+    val localIpv4: Inet4Address,
+    val broadcast: InetAddress?,
 )
 
 @Serializable
@@ -122,11 +134,17 @@ object DesktopAirShareCrypto {
 
 /**
  * Cross-platform LAN "По воздуху" engine for Windows, macOS & Linux.
- * 100% wire-compatible with Android's `AndroidAirShareManager` (UDP 45454 + ECDH P-256 + AES-256-GCM).
+ * Wire-compatible with Android's `AndroidAirShareManager`:
+ * - mDNS `_lumix-share._tcp` (dns-sd on macOS)
+ * - UDP port `45454` with interface-bound subnet broadcast + multicast `239.255.45.54`
+ * - Symmetric active `PROBE` + direct unicast reply
+ * - ECDH P-256 + AES-256-GCM TCP transport
  */
 class DesktopAirShareManager {
     companion object {
+        const val SERVICE_TYPE = "_lumix-share._tcp"
         const val UDP_DISCOVERY_PORT = 45454
+        const val MULTICAST_GROUP = "239.255.45.54"
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     }
 
@@ -141,7 +159,9 @@ class DesktopAirShareManager {
 
     private var scope: CoroutineScope? = null
     private var serverSocket: ServerSocket? = null
-    private var udpSocket: DatagramSocket? = null
+    private var udpListenSocket: DatagramSocket? = null
+    private var multicastSocket: MulticastSocket? = null
+    private var dnsSdRegisterProc: Process? = null
 
     private val peerMap = ConcurrentHashMap<String, DesktopAirSharePeer>()
     private val _peers = MutableStateFlow<List<DesktopAirSharePeer>>(emptyList())
@@ -153,6 +173,21 @@ class DesktopAirShareManager {
     private val _statusError = MutableStateFlow<String?>(null)
     val statusError: StateFlow<String?> = _statusError.asStateFlow()
 
+    private val _localIp = MutableStateFlow<String?>(null)
+    val localIp: StateFlow<String?> = _localIp.asStateFlow()
+
+    private val _listenPort = MutableStateFlow(0)
+    val listenPort: StateFlow<Int> = _listenPort.asStateFlow()
+
+    private val _pairingToken = MutableStateFlow("")
+    val pairingToken: StateFlow<String> = _pairingToken.asStateFlow()
+
+    private val _probesSent = MutableStateFlow(0)
+    val probesSent: StateFlow<Int> = _probesSent.asStateFlow()
+
+    private val _activeMode = MutableStateFlow("")
+    val activeMode: StateFlow<String> = _activeMode.asStateFlow()
+
     private fun log(msg: String) {
         println("[AirShare] $msg")
     }
@@ -160,22 +195,149 @@ class DesktopAirShareManager {
     private fun isLanInterface(nif: NetworkInterface): Boolean {
         val name = nif.name.orEmpty().lowercase()
         if (!nif.isUp || nif.isLoopback || nif.isPointToPoint) return false
-        val excluded = listOf("tun", "utun", "tap", "wg", "p2p", "docker", "br-", "veth", "virbr", "vmnet", "awdl", "llw")
+        val excluded = listOf("tun", "utun", "tap", "wg", "p2p", "docker", "br-", "veth", "virbr", "vmnet", "awdl", "llw", "bridge")
         return excluded.none { name.startsWith(it) }
     }
 
-    private fun collectBroadcastTargets(): Set<InetAddress> = buildSet {
-        runCatching { add(InetAddress.getByName("255.255.255.255")) }
+    private fun collectLanInterfaces(): List<DesktopLanInterface> {
+        val result = mutableListOf<DesktopLanInterface>()
         runCatching {
             val ifaces = NetworkInterface.getNetworkInterfaces()
             while (ifaces != null && ifaces.hasMoreElements()) {
                 val nif = ifaces.nextElement()
                 if (!isLanInterface(nif)) continue
-                nif.interfaceAddresses.forEach { ia ->
-                    ia.broadcast?.let { add(it) }
+                for (ia in nif.interfaceAddresses) {
+                    val addr = ia.address
+                    if (addr is Inet4Address && !addr.isLoopbackAddress && !addr.isLinkLocalAddress) {
+                        result.add(DesktopLanInterface(nif.name, nif, addr, ia.broadcast))
+                    }
                 }
             }
         }
+        return result
+    }
+
+    private fun openUdpListener(): DatagramSocket? {
+        return runCatching {
+            val channel = DatagramChannel.open(java.net.StandardProtocolFamily.INET)
+            channel.setOption(StandardSocketOptions.SO_REUSEADDR, true)
+            runCatching { channel.setOption(StandardSocketOptions.SO_REUSEPORT, true) }
+            channel.socket().apply {
+                soTimeout = 1_000
+                bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), UDP_DISCOVERY_PORT))
+            }
+        }.onFailure { err ->
+            log("udpBind=err (${err.message ?: err.javaClass.simpleName})")
+        }.getOrNull()
+    }
+
+    private fun openMulticastListener(lanIfaces: List<DesktopLanInterface>): MulticastSocket? {
+        return runCatching {
+            val group = InetAddress.getByName(MULTICAST_GROUP)
+            MulticastSocket(null).apply {
+                reuseAddress = true
+                soTimeout = 1_000
+                bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), UDP_DISCOVERY_PORT))
+                lanIfaces.forEach { li ->
+                    runCatching { joinGroup(InetSocketAddress(group, UDP_DISCOVERY_PORT), li.nif) }
+                }
+            }
+        }.onFailure { err ->
+            log("multicastBind=err (${err.message ?: err.javaClass.simpleName})")
+        }.getOrNull()
+    }
+
+    private fun sendUdpAcrossLan(
+        bytes: ByteArray,
+        lanIfaces: List<DesktopLanInterface>,
+        targetPort: Int = UDP_DISCOVERY_PORT,
+        replySocket: DatagramSocket? = null,
+    ): Boolean {
+        var sentAny = false
+        val mcast = runCatching { InetAddress.getByName(MULTICAST_GROUP) }.getOrNull()
+        val globalBcast = runCatching { InetAddress.getByName("255.255.255.255") }.getOrNull()
+
+        if (lanIfaces.isNotEmpty()) {
+            for (li in lanIfaces) {
+                runCatching {
+                    val sock = replySocket
+                    if (sock != null && !sock.isClosed) {
+                        sock.broadcast = true
+                        li.broadcast?.let { bcast ->
+                            runCatching {
+                                sock.send(DatagramPacket(bytes, bytes.size, bcast, targetPort))
+                                sentAny = true
+                            }
+                        }
+                        mcast?.let { mg ->
+                            runCatching {
+                                sock.send(DatagramPacket(bytes, bytes.size, mg, targetPort))
+                                sentAny = true
+                            }
+                        }
+                    } else {
+                        DatagramSocket(InetSocketAddress(li.localIpv4, 0)).use { ds ->
+                            ds.broadcast = true
+                            li.broadcast?.let { bcast ->
+                                runCatching {
+                                    ds.send(DatagramPacket(bytes, bytes.size, bcast, targetPort))
+                                    sentAny = true
+                                }.onFailure { err ->
+                                    log("tx ${li.name} -> ${bcast.hostAddress}:$targetPort failed: ${err.message}")
+                                }
+                            }
+                            mcast?.let { mg ->
+                                runCatching {
+                                    ds.send(DatagramPacket(bytes, bytes.size, mg, targetPort))
+                                    sentAny = true
+                                }.onFailure { err ->
+                                    log("tx ${li.name} -> $MULTICAST_GROUP:$targetPort failed: ${err.message}")
+                                }
+                            }
+                        }
+                    }
+                }.onFailure { err ->
+                    log("txSocket ${li.name} (${li.localIpv4.hostAddress}) failed: ${err.message}")
+                }
+            }
+        }
+        // Best-effort global broadcast (may fail with EHOSTUNREACH when VPN TUN owns default route)
+        if (!sentAny && globalBcast != null) {
+            runCatching {
+                DatagramSocket().use { ds ->
+                    ds.broadcast = true
+                    ds.send(DatagramPacket(bytes, bytes.size, globalBcast, targetPort))
+                    sentAny = true
+                }
+            }
+        }
+        return sentAny
+    }
+
+    private fun startMacOsMdnsAdvertisement(port: Int, token: String): Boolean {
+        if (!DesktopPlatform.isMacOs) return false
+        return runCatching {
+            val safeName = "Lumix-$deviceId"
+            val proc = ProcessBuilder(
+                "dns-sd", "-R",
+                safeName,
+                SERVICE_TYPE,
+                "local",
+                port.toString(),
+                "name=${deviceName.replace(" ", "_")}",
+                "platform=$platformTag",
+                "protocolVersion=1",
+                "id=$deviceId",
+                "token=$token",
+            )
+                .redirectErrorStream(true)
+                .start()
+            dnsSdRegisterProc = proc
+            log("mdns=dns-sd -R $safeName $SERVICE_TYPE local $port")
+            true
+        }.onFailure { err ->
+            log("mdns=err (${err.message ?: err.javaClass.simpleName})")
+        }.getOrDefault(false)
     }
 
     fun dismissIncoming() {
@@ -188,49 +350,103 @@ class DesktopAirShareManager {
         val s = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope = s
         val token = UUID.randomUUID().toString().replace("-", "").take(16)
+        _pairingToken.value = token
 
         s.launch {
+            val lanIfaces = collectLanInterfaces()
+            _localIp.value = lanIfaces.firstOrNull()?.localIpv4?.hostAddress
+            if (lanIfaces.isEmpty()) {
+                _statusError.value = "Нет активного Wi-Fi / LAN интерфейса"
+                log("receiver=err no LAN IPv4 interface")
+            }
+
             val ss = runCatching {
                 ServerSocket().apply {
                     reuseAddress = true
                     bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), 0))
                 }
             }.onFailure { err ->
-                val msg = "listen=err (${err.message ?: err.javaClass.simpleName})"
-                log(msg)
-                _statusError.value = err.message ?: err.javaClass.simpleName
+                val msg = err.message ?: err.javaClass.simpleName
+                log("listen=err ($msg)")
+                _statusError.value = msg
             }.getOrNull() ?: return@launch
+
             serverSocket = ss
             val port = ss.localPort
-            log("listen=0.0.0.0:$port advertise=udp:$UDP_DISCOVERY_PORT")
+            _listenPort.value = port
 
-            // UDP broadcast announcements every 1.5s across all active LAN subnet broadcasts + 255.255.255.255
+            val mdnsOk = startMacOsMdnsAdvertisement(port, token)
+            _activeMode.value = if (mdnsOk) "mDNS / UDP · ожидание" else "UDP · ожидание"
+            log("listen=0.0.0.0:$port ip=${_localIp.value ?: "?"} ifaces=${lanIfaces.joinToString { "${it.name}:${it.localIpv4.hostAddress}" }} mdns=$mdnsOk")
+
+            val beaconBytes = json.encodeToString(
+                DesktopAirShareAnnouncement(
+                    kind = "beacon",
+                    id = deviceId,
+                    name = deviceName,
+                    platform = platformTag,
+                    port = port,
+                    token = token,
+                ),
+            ).toByteArray(Charsets.UTF_8)
+
+            val replyBytes = json.encodeToString(
+                DesktopAirShareAnnouncement(
+                    kind = "reply",
+                    id = deviceId,
+                    name = deviceName,
+                    platform = platformTag,
+                    port = port,
+                    token = token,
+                ),
+            ).toByteArray(Charsets.UTF_8)
+
+            // 1. Periodic UDP beacon every 1.0s on interface-bound subnet broadcast + multicast
             launch {
-                val data = json.encodeToString(
-                    DesktopAirShareAnnouncement(
-                        id = deviceId,
-                        name = deviceName,
-                        platform = platformTag,
-                        port = port,
-                        token = token,
-                    ),
-                ).toByteArray(Charsets.UTF_8)
-                runCatching {
-                    DatagramSocket().use { ds ->
-                        ds.broadcast = true
-                        while (isActive && !ss.isClosed) {
-                            val targets = collectBroadcastTargets()
-                            targets.forEach { addr ->
-                                runCatching { ds.send(DatagramPacket(data, data.size, addr, UDP_DISCOVERY_PORT)) }
+                while (isActive && !ss.isClosed) {
+                    val ifacesNow = collectLanInterfaces()
+                    _localIp.value = ifacesNow.firstOrNull()?.localIpv4?.hostAddress
+                    sendUdpAcrossLan(beaconBytes, ifacesNow)
+                    delay(1_000L)
+                }
+            }
+
+            // 2. Listen for incoming UDP PROBE packets and answer with direct UNICAST reply
+            launch {
+                val ds = openUdpListener() ?: return@launch
+                udpListenSocket = ds
+                val mcast = openMulticastListener(lanIfaces)
+                multicastSocket = mcast
+                val buf = ByteArray(2048)
+                while (isActive && !ds.isClosed && !ss.isClosed) {
+                    val pkt = DatagramPacket(buf, buf.size)
+                    val ok = runCatching { ds.receive(pkt); true }.getOrDefault(false)
+                    if (ok) {
+                        val raw = String(pkt.data, 0, pkt.length, Charsets.UTF_8)
+                        val msg = runCatching { json.decodeFromString<DesktopAirShareAnnouncement>(raw) }.getOrNull()
+                        if (msg != null && msg.id != deviceId && msg.kind == "probe") {
+                            val srcAddr = pkt.address ?: continue
+                            val srcPort = pkt.port
+                            runCatching {
+                                DatagramSocket().use { rs ->
+                                    rs.send(DatagramPacket(replyBytes, replyBytes.size, srcAddr, srcPort))
+                                    if (srcPort != UDP_DISCOVERY_PORT) {
+                                        rs.send(DatagramPacket(replyBytes, replyBytes.size, srcAddr, UDP_DISCOVERY_PORT))
+                                    }
+                                }
+                                log("probe from ${srcAddr.hostAddress}:$srcPort -> unicast reply sent")
+                            }.onFailure { err ->
+                                log("reply to ${srcAddr.hostAddress}:$srcPort failed: ${err.message}")
                             }
-                            delay(1_500L)
                         }
                     }
                 }
             }
 
+            // 3. Accept incoming encrypted TCP transfers
             while (isActive && !ss.isClosed) {
                 val client = runCatching { ss.accept() }.getOrNull() ?: break
+                log("tcp accept from ${client.inetAddress?.hostAddress}:${client.port}")
                 launch { handleClient(client, token) }
             }
         }
@@ -243,9 +459,10 @@ class DesktopAirShareManager {
             val writer = BufferedWriter(OutputStreamWriter(s.getOutputStream(), Charsets.UTF_8))
             val helloRaw = reader.readLine() ?: return
             val hello = runCatching { json.decodeFromString<DesktopHandshakeHello>(helloRaw) }.getOrNull() ?: return
-            if (hello.token != expectedToken) {
+            if (expectedToken.isNotBlank() && hello.token.isNotBlank() && hello.token != expectedToken) {
                 writer.write(json.encodeToString(DesktopHandshakeReply(ok = false)) + "\n")
                 writer.flush()
+                log("handshake rejected: token mismatch")
                 return
             }
             val kp = DesktopAirShareCrypto.generateKeyPair()
@@ -259,6 +476,7 @@ class DesktopAirShareManager {
             val payload = runCatching { json.decodeFromString<DesktopAirSharePayload>(String(plain, Charsets.UTF_8)) }.getOrNull() ?: return
             writer.write(json.encodeToString(DesktopTransferAck("delivered")) + "\n")
             writer.flush()
+            log("received payload '${payload.title}' from ${payload.senderName}")
             _incoming.value = payload
         }
     }
@@ -267,31 +485,86 @@ class DesktopAirShareManager {
         stopAll()
         peerMap.clear()
         _peers.value = emptyList()
+        _statusError.value = null
+        _probesSent.value = 0
         val s = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope = s
 
         s.launch {
-            runCatching {
-                val ds = DatagramSocket(null).apply {
-                    reuseAddress = true
-                    bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), UDP_DISCOVERY_PORT))
-                    soTimeout = 1_500
+            val lanIfaces = collectLanInterfaces()
+            _localIp.value = lanIfaces.firstOrNull()?.localIpv4?.hostAddress
+            if (lanIfaces.isEmpty()) {
+                _statusError.value = "Нет активного Wi-Fi / LAN интерфейса"
+            }
+
+            val ds = openUdpListener()
+            udpListenSocket = ds
+            val mcast = openMulticastListener(lanIfaces)
+            multicastSocket = mcast
+            _activeMode.value = "UDP PROBE / unicast"
+            log("discover=udp:0.0.0.0:$UDP_DISCOVERY_PORT ip=${_localIp.value ?: "?"} ifaces=${lanIfaces.joinToString { "${it.name}:${it.localIpv4.hostAddress}" }}")
+
+            val probeBytes = json.encodeToString(
+                DesktopAirShareAnnouncement(
+                    kind = "probe",
+                    id = deviceId,
+                    name = deviceName,
+                    platform = platformTag,
+                ),
+            ).toByteArray(Charsets.UTF_8)
+
+            // Active PROBE loop every 1.2s (receivers answer directly via unicast!)
+            launch {
+                val probeSocket = runCatching {
+                    val li = lanIfaces.firstOrNull()
+                    if (li != null) {
+                        DatagramSocket(InetSocketAddress(li.localIpv4, 0)).apply {
+                            broadcast = true
+                            soTimeout = 500
+                        }
+                    } else {
+                        DatagramSocket().apply {
+                            broadcast = true
+                            soTimeout = 500
+                        }
+                    }
+                }.getOrNull()
+
+                // Listen for unicast replies directly on probeSocket
+                if (probeSocket != null) {
+                    launch {
+                        val buf = ByteArray(2048)
+                        while (isActive && !probeSocket.isClosed) {
+                            val pkt = DatagramPacket(buf, buf.size)
+                            val ok = runCatching { probeSocket.receive(pkt); true }.getOrDefault(false)
+                            if (ok) handleIncomingAnnouncement(pkt)
+                        }
+                    }
                 }
-                udpSocket = ds
-                log("discover=udp:0.0.0.0:$UDP_DISCOVERY_PORT")
+
+                try {
+                    while (isActive) {
+                        val ifacesNow = collectLanInterfaces()
+                        _localIp.value = ifacesNow.firstOrNull()?.localIpv4?.hostAddress
+                        val sent = sendUdpAcrossLan(probeBytes, ifacesNow, UDP_DISCOVERY_PORT, probeSocket)
+                        if (sent) {
+                            _probesSent.value = _probesSent.value + 1
+                        } else if (_statusError.value == null) {
+                            _statusError.value = "Ошибка отправки UDP PROBE"
+                        }
+                        delay(1_200L)
+                    }
+                } finally {
+                    runCatching { probeSocket?.close() }
+                }
+            }
+
+            if (ds != null) {
                 val buf = ByteArray(2048)
                 while (isActive && !ds.isClosed) {
                     val pkt = DatagramPacket(buf, buf.size)
                     val ok = runCatching { ds.receive(pkt); true }.getOrDefault(false)
-                    if (ok) {
-                        val raw = String(pkt.data, 0, pkt.length, Charsets.UTF_8)
-                        val ann = runCatching { json.decodeFromString<DesktopAirShareAnnouncement>(raw) }.getOrNull()
-                        if (ann != null && ann.id != deviceId && ann.port > 0) {
-                            val host = pkt.address?.hostAddress ?: continue
-                            peerMap[ann.id] = DesktopAirSharePeer(ann.id, ann.name, ann.platform, host, ann.port, ann.token)
-                            _peers.value = peerMap.values.sortedBy { it.name.lowercase() }
-                        }
-                    }
+                    if (ok) handleIncomingAnnouncement(pkt)
                     val now = System.currentTimeMillis()
                     if (peerMap.entries.removeIf { now - it.value.lastSeenMs > 6_000L }) {
                         _peers.value = peerMap.values.sortedBy { it.name.lowercase() }
@@ -300,6 +573,36 @@ class DesktopAirShareManager {
             }
         }
     }
+
+    private fun handleIncomingAnnouncement(pkt: DatagramPacket) {
+        val raw = String(pkt.data, 0, pkt.length, Charsets.UTF_8)
+        val ann = runCatching { json.decodeFromString<DesktopAirShareAnnouncement>(raw) }.getOrNull() ?: return
+        if (ann.id == deviceId || ann.port <= 0 || ann.kind == "probe") return
+        val host = pkt.address?.hostAddress ?: return
+        peerMap[ann.id] = DesktopAirSharePeer(ann.id, ann.name, ann.platform, host, ann.port, ann.token)
+        _peers.value = peerMap.values.sortedBy { it.name.lowercase() }
+    }
+
+    suspend fun sendToDirect(
+        host: String,
+        port: Int,
+        token: String,
+        type: String,
+        title: String,
+        data: String,
+    ): Result<Unit> = sendToPeer(
+        DesktopAirSharePeer(
+            id = "direct-$host-$port",
+            name = "$host:$port",
+            platform = "unknown",
+            host = host.trim(),
+            port = port,
+            token = token.trim(),
+        ),
+        type,
+        title,
+        data,
+    )
 
     suspend fun sendToPeer(peer: DesktopAirSharePeer, type: String, title: String, data: String): Result<Unit> =
         withContext(Dispatchers.IO) {
@@ -327,15 +630,20 @@ class DesktopAirShareManager {
 
                     val ack = json.decodeFromString<DesktopTransferAck>(reader.readLine() ?: error("Нет подтверждения"))
                     if (ack.status != "delivered") error("Ошибка доставки")
+                    log("sent payload '$title' to ${peer.host}:${peer.port}")
                 }
             }
         }
 
     fun stopAll() {
+        runCatching { dnsSdRegisterProc?.destroyForcibly() }
+        dnsSdRegisterProc = null
         runCatching { serverSocket?.close() }
         serverSocket = null
-        runCatching { udpSocket?.close() }
-        udpSocket = null
+        runCatching { udpListenSocket?.close() }
+        udpListenSocket = null
+        runCatching { multicastSocket?.close() }
+        multicastSocket = null
         scope?.cancel()
         scope = null
     }
