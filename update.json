@@ -16,8 +16,8 @@
   },
   "windows": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v2.0.0/Lumix-Windows-Setup.exe",
-    "sha256": "4b36824bb884a6edc2fbec35c260f7be1e26e1643744fffbec490d70f447e951",
-    "sizeBytes": 136485147
+    "sha256": "c349a1fe8392151fa19766c802c1667670d848bd6c9d543ea00b5a5382a38d56",
+    "sizeBytes": 136486424
   },
   "macos": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v2.0.0/Lumix-macOS-x64.dmg",
@@ -26,7 +26,7 @@
   },
   "linux": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v2.0.0/Lumix-Linux-x64.tar.gz",
-    "sha256": "446a1b4f440512db31a3e2e8ac399a1a65ee66ed7a91a5f2734fb69dd0c86efd",
-    "sizeBytes": 151651626
+    "sha256": "5931b6dceb8d5e45134b934120397b0022efdbc9e8740cff144b06497bfa93ff",
+    "sizeBytes": 151649970
   }
 }
