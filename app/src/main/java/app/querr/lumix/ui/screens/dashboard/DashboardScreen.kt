@@ -55,6 +55,7 @@ import app.querr.lumix.ui.components.SelectedServerCard
 import app.querr.lumix.ui.components.SubscriptionSummaryCard
 import app.querr.lumix.ui.components.TactileCard
 import app.querr.lumix.ui.theme.LumixTheme
+import app.querr.lumix.ui.theme.lumixTr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -151,11 +152,15 @@ fun DashboardScreen(
         val trafficStats by viewModel.trafficStats.collectAsStateWithLifecycle()
         val isConnected = uiState.vpnState is VpnState.Connected
         val statusText = when (val st = uiState.vpnState) {
-            is VpnState.Connected -> "Подключено"
-            is VpnState.Connecting -> "Подключение…"
-            is VpnState.Disconnecting -> "Отключение…"
-            is VpnState.Error -> st.message.ifBlank { "Ошибка" }
-            is VpnState.Disconnected -> if (uiState.selectedProfile != null) "Отключено" else "Выберите узел"
+            is VpnState.Connected -> lumixTr("Подключено", "Connected", "已连接", "متصل")
+            is VpnState.Connecting -> lumixTr("Подключение…", "Connecting…", "连接中…", "جارٍ الاتصال…")
+            is VpnState.Disconnecting -> lumixTr("Отключение…", "Disconnecting…", "断开中…", "جارٍ قطع الاتصال…")
+            is VpnState.Error -> st.message.ifBlank { lumixTr("Ошибка", "Error", "错误", "خطأ") }
+            is VpnState.Disconnected -> if (uiState.selectedProfile != null) {
+                lumixTr("Отключено", "Disconnected", "未连接", "غير متصل")
+            } else {
+                lumixTr("Выберите узел", "Choose a node", "选择节点", "اختر خادماً")
+            }
         }
         val statusDotColor = when (uiState.vpnState) {
             is VpnState.Connected -> LumixTheme.extendedColors.connected
@@ -380,7 +385,7 @@ fun DashboardScreen(
         AlertDialog(
             onDismissRequest = viewModel::onDismissDeepLinkImport,
             shape = RoundedCornerShape(28.dp),
-            title = { Text("Подтвердите импорт") },
+            title = { Text(lumixTr("Подтвердите импорт", "Confirm import", "确认导入", "تأكيد الاستيراد")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -404,12 +409,12 @@ fun DashboardScreen(
             },
             confirmButton = {
                 TextButton(onClick = viewModel::onConfirmDeepLinkImport) {
-                    Text("Импортировать")
+                    Text(lumixTr("Импортировать", "Import", "导入", "استيراد"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::onDismissDeepLinkImport) {
-                    Text("Отмена")
+                    Text(lumixTr("Отмена", "Cancel", "取消", "إلغاء"))
                 }
             },
         )
@@ -432,7 +437,7 @@ fun DashboardScreen(
         AlertDialog(
             onDismissRequest = { if (!isSendingToTv) viewModel.onDismissTvTransfer() },
             shape = RoundedCornerShape(28.dp),
-            title = { Text("Отправить на Android TV") },
+            title = { Text(lumixTr("Отправить на Android TV", "Send to Android TV", "发送到 Android TV", "إرسال إلى Android TV")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -479,7 +484,7 @@ fun DashboardScreen(
                     if (isSendingToTv) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                     } else {
-                        Text("Отправить")
+                        Text(lumixTr("Отправить", "Send", "发送", "إرسال"))
                     }
                 }
             },
@@ -488,7 +493,7 @@ fun DashboardScreen(
                     onClick = viewModel::onDismissTvTransfer,
                     enabled = !isSendingToTv,
                 ) {
-                    Text("Отмена")
+                    Text(lumixTr("Отмена", "Cancel", "取消", "إلغاء"))
                 }
             },
         )

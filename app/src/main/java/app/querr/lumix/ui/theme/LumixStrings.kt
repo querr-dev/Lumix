@@ -72,7 +72,7 @@ val LumixStringsRu = LumixStrings(
     settingsTitle = "Настройки", secAppearance = "Оформление", secRouting = "Маршрутизация",
     secCore = "Ядро и сеть", secPing = "Пинг", secSubscriptions = "Подписки", secLanguage = "Язык",
     secSystem = "Система", secDiagnostics = "Диагностика", secAbout = "О Lumix",
-    routingAllTraffic = "Весь трафик", routingRu = "РФ", routingApps = "Приложения",
+    routingAllTraffic = "Весь трафик", routingRu = "Обход РФ", routingApps = "Приложения",
     routingModeTitle = "Режим маршрутизации", regionPresetTitle = "Регион / пресет правил",
     splitTunneling = "Раздельное туннелирование",
     catBasic = "Базовые", catDynamic = "Динамические (Monet)", catColorful = "Цветные", catAtmospheric = "Атмосферные",
@@ -185,3 +185,12 @@ val LumixUiStrings: LumixStrings
     @Composable
     @ReadOnlyComposable
     get() = LocalLumixStrings.current
+
+@Composable
+@ReadOnlyComposable
+fun lumixTr(ru: String, en: String, zh: String, ar: String): String = when (LocalLumixStrings.current) {
+    LumixStringsEn -> en
+    LumixStringsZh -> zh
+    LumixStringsAr -> ar
+    else -> ru
+}

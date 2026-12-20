@@ -121,6 +121,7 @@ import app.querr.lumix.ui.components.TileWatermarkKind
 import app.querr.lumix.ui.components.rememberLumixToastState
 import app.querr.lumix.ui.theme.LumixTheme
 import app.querr.lumix.ui.theme.LumixUiStrings
+import app.querr.lumix.ui.theme.lumixTr
 import app.querr.lumix.ui.theme.tabular
 import app.querr.lumix.vpn.LumixQuickSettingsTile
 import kotlin.math.roundToInt
@@ -255,9 +256,9 @@ private fun AndroidSettingsBentoRoot(
             ?: SystemThemes.systemAuto
     }
     val layoutShort = when (settings.homeLayoutStyle) {
-        HomeLayoutStyle.CLASSIC -> "Панель"
-        HomeLayoutStyle.CENTER_BUTTON -> "Центр"
-        HomeLayoutStyle.DOCK_MINIMAL -> "Док"
+        HomeLayoutStyle.CLASSIC -> lumixTr("Панель", "Panel", "面板", "لوحة")
+        HomeLayoutStyle.CENTER_BUTTON -> lumixTr("Центр", "Center", "居中", "وسط")
+        HomeLayoutStyle.DOCK_MINIMAL -> lumixTr("Док", "Dock", "底栏", "شريط")
     }
     val appearanceSubtitle = if (LumixTheme.isMonetActive) {
         "${activeTheme.name} · $layoutShort"
@@ -266,23 +267,25 @@ private fun AndroidSettingsBentoRoot(
     }
 
     val routingSubtitle = when (settings.routingMode) {
-        RoutingMode.ALL_TRAFFIC -> "Весь трафик"
-        RoutingMode.BYPASS_RU_AND_LAN -> "Обход РФ"
-        RoutingMode.PER_APP -> "Приложения"
+        RoutingMode.ALL_TRAFFIC -> lumixTr("Весь трафик", "All traffic", "全局流量", "كل الحركة")
+        RoutingMode.BYPASS_RU_AND_LAN -> lumixTr("Обход РФ", "RU Bypass", "分流", "استثناء محلي")
+        RoutingMode.PER_APP -> lumixTr("Приложения", "Apps", "按应用", "التطبيقات")
     }
-    val pingSubtitle = "${settings.pingType.label} · ${settings.pingTimeoutSeconds} с"
+    val secUnit = lumixTr("с", "s", "秒", "ث")
+    val hourUnit = lumixTr("ч", "h", "小时", "س")
+    val pingSubtitle = "${settings.pingType.label} · ${settings.pingTimeoutSeconds} $secUnit"
     val subSubtitle = when {
-        settings.subAutoUpdate && settings.sendDeviceInfo -> "Авто · HWID"
-        settings.subAutoUpdate -> "Авто · ${settings.subUpdateIntervalHours} ч"
-        settings.sendDeviceInfo -> "HWID вкл."
-        else -> "Вручную"
+        settings.subAutoUpdate && settings.sendDeviceInfo -> "${lumixTr("Авто", "Auto", "自动", "تلقائي")} · HWID"
+        settings.subAutoUpdate -> "${lumixTr("Авто", "Auto", "自动", "تلقائي")} · ${settings.subUpdateIntervalHours} $hourUnit"
+        settings.sendDeviceInfo -> "HWID"
+        else -> lumixTr("Вручную", "Manual", "手动", "يدوي")
     }
     val systemSubtitle = when {
-        settings.hapticsEnabled && settings.autoConnectOnBoot -> "Вибро · Авто"
-        settings.hapticsEnabled -> "Вибро вкл."
-        else -> "Без вибро"
+        settings.hapticsEnabled && settings.autoConnectOnBoot -> "${lumixTr("Вибро", "Haptics", "触感", "اهتزاز")} · ${lumixTr("Авто", "Auto", "自动", "تلقائي")}"
+        settings.hapticsEnabled -> lumixTr("Вибро вкл.", "Haptics on", "触感开启", "الاهتزاز مفعل")
+        else -> lumixTr("Без вибро", "No haptics", "无触感", "بدون اهتزاز")
     }
-    val diagSubtitle = if (settings.diagnosticsOptIn) "Сбои вкл." else "Логи · Сбои"
+    val diagSubtitle = if (settings.diagnosticsOptIn) lumixTr("Сбои вкл.", "Crashes on", "崩溃上报", "التقارير مفعلة") else lumixTr("Логи · Сбои", "Logs · Crashes", "日志 · 崩溃", "السجلات · الأعطال")
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -561,20 +564,27 @@ private fun AndroidRoutingSubScreen(
     onSelectRoutingMode: (RoutingMode) -> Unit,
     onOpenSplitTunneling: () -> Unit,
 ) {
-    var selectedRegion by remember { mutableStateOf("Россия") }
+    val lblAll = lumixTr("Весь трафик", "All traffic", "全局流量", "كل الحركة")
+    val lblRu = lumixTr("Обход РФ", "RU Bypass", "分流", "استثناء محلي")
+    val lblApps = lumixTr("Приложения", "Apps", "按应用", "التطبيقات")
+    val regionRu = lumixTr("Россия", "Russia", "俄罗斯", "روسيا")
+    val regionCn = lumixTr("Китай", "China", "中国", "الصين")
+    val regionIr = lumixTr("Иран", "Iran", "伊朗", "إيران")
+    val regionOther = lumixTr("Другая", "Other", "其他", "أخرى")
+    var selectedRegion by remember(regionRu) { mutableStateOf(regionRu) }
 
-    AndroidSubScreenScaffold(title = "Маршрутизация", onBack = onBack) {
+    AndroidSubScreenScaffold(title = lumixTr("Маршрутизация", "Routing", "路由", "التوجيه"), onBack = onBack) {
         TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Режим маршрутизации", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(lumixTr("Режим маршрутизации", "Routing mode", "路由模式", "وضع التوجيه"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 SegmentedPillControl(
                     items = RoutingMode.entries,
                     selectedItem = settings.routingMode,
                     itemLabel = {
                         when (it) {
-                            RoutingMode.ALL_TRAFFIC -> "Весь трафик"
-                            RoutingMode.BYPASS_RU_AND_LAN -> "РФ"
-                            RoutingMode.PER_APP -> "Приложения"
+                            RoutingMode.ALL_TRAFFIC -> lblAll
+                            RoutingMode.BYPASS_RU_AND_LAN -> lblRu
+                            RoutingMode.PER_APP -> lblApps
                         }
                     },
                     onItemSelected = onSelectRoutingMode,
@@ -584,15 +594,15 @@ private fun AndroidRoutingSubScreen(
 
         TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Регион / пресет правил", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(lumixTr("Регион / пресет правил", "Region / rules preset", "地区 / 规则预设", "المنطقة / قواعد التوجيه"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 SegmentedPillControl(
-                    items = listOf("Россия", "Китай", "Иран", "Другая"),
+                    items = listOf(regionRu, regionCn, regionIr, regionOther),
                     selectedItem = selectedRegion,
                     itemLabel = { it },
                     onItemSelected = { region ->
                         selectedRegion = region
                         onSelectRoutingMode(
-                            if (region == "Другая") RoutingMode.ALL_TRAFFIC else RoutingMode.BYPASS_RU_AND_LAN,
+                            if (region == regionOther) RoutingMode.ALL_TRAFFIC else RoutingMode.BYPASS_RU_AND_LAN,
                         )
                     },
                 )
@@ -608,7 +618,7 @@ private fun AndroidRoutingSubScreen(
                 Icon(Icons.Rounded.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Раздельное туннелирование", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(lumixTr("Раздельное туннелирование", "Split tunneling", "分应用代理", "النفق المقسم"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
                         text = if (settings.splitTunnelPackages.isEmpty()) "Выбранные приложения"
                         else "${settings.splitTunnelPackages.size} прил.",
@@ -628,7 +638,12 @@ private fun AndroidRoutingSubScreen(
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                 Text(
-                    text = "Обход локальной сети (Bypass LAN) активен автоматически — передача «По воздуху» работает даже при включённом VPN.",
+                    text = lumixTr(
+                        "Обход локальной сети (Bypass LAN) активен автоматически — передача «По воздуху» работает даже при включённом VPN.",
+                        "Bypass LAN is enabled automatically — AirShare works even while VPN is active.",
+                        "局域网绕过 (Bypass LAN) 已自动启用，开启 VPN 时隔空传输依然可用。",
+                        "تم تفعيل تجاوز الشبكة المحلية (Bypass LAN) تلقائياً — يعمل النقل عبر الشبكة حتى أثناء تشغيل VPN.",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -646,12 +661,17 @@ private fun AndroidCoreSubScreen(
 ) {
     val context = LocalContext.current
 
-    AndroidSubScreenScaffold(title = "Ядро и подключение", onBack = onBack) {
+    AndroidSubScreenScaffold(title = lumixTr("Ядро и подключение", "Core & Connection", "核心与连接", "النواة والاتصال"), onBack = onBack) {
         TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Ядро sing-box", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(lumixTr("Ядро sing-box", "sing-box core", "sing-box 核心", "نواة sing-box"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    text = "Встроенное ядро VPN с поддержкой VLESS Reality, Hysteria 2, TUIC, WireGuard, Trojan, VMess и Shadowsocks.",
+                    text = lumixTr(
+                        "Встроенное ядро VPN с поддержкой VLESS Reality, Hysteria 2, TUIC, WireGuard, Trojan, VMess и Shadowsocks.",
+                        "Built-in VPN engine supporting VLESS Reality, Hysteria 2, TUIC, WireGuard, Trojan, VMess, and Shadowsocks.",
+                        "内置 VPN 核心，支持 VLESS Reality、Hysteria 2、TUIC、WireGuard、Trojan、VMess 与 Shadowsocks。",
+                        "نواة VPN مدمجة تدعم VLESS Reality و Hysteria 2 و TUIC و WireGuard و Trojan و VMess و Shadowsocks.",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -661,20 +681,20 @@ private fun AndroidCoreSubScreen(
         TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingsSwitchRow(
-                    title = "Подключение при открытии",
-                    subtitle = "Автоматически подключаться к последнему серверу",
+                    title = lumixTr("Подключение при открытии", "Connect on launch", "启动时连接", "الاتصال عند الفتح"),
+                    subtitle = lumixTr("Автоматически подключаться к последнему серверу", "Automatically connect to the last server", "自动连接到上次使用的服务器", "الاتصال تلقائياً بآخر خادم"),
                     checked = settings.connectOnAppOpen,
                     onCheckedChange = viewModel::setConnectOnAppOpen,
                 )
                 SettingsSwitchRow(
-                    title = "Автозапуск при загрузке",
-                    subtitle = "Запускать VPN после перезагрузки устройства",
+                    title = lumixTr("Автозапуск при загрузке", "Start on boot", "开机自启", "التشغيل عند الإقلاع"),
+                    subtitle = lumixTr("Запускать VPN после перезагрузки устройства", "Start VPN after device reboot", "设备重启后自动启动 VPN", "تشغيل VPN بعد إعادة تشغيل الجهاز"),
                     checked = settings.autoConnectOnBoot,
                     onCheckedChange = viewModel::setAutoConnectOnBoot,
                 )
                 SettingsSwitchRow(
                     title = "Kill Switch",
-                    subtitle = "Блокировать трафик при обрыве VPN-соединения",
+                    subtitle = lumixTr("Блокировать трафик при обрыве VPN-соединения", "Block traffic if the VPN connection drops", "VPN 断开时阻止流量", "حظر الاتصال عند انقطاع VPN"),
                     checked = settings.killSwitchEnabled,
                     onCheckedChange = viewModel::setKillSwitchEnabled,
                 )
@@ -696,8 +716,8 @@ private fun AndroidCoreSubScreen(
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Постоянный VPN (Always-on)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("Открыть системные настройки VPN Android", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(lumixTr("Постоянный VPN (Always-on)", "Always-on VPN", "始终开启 VPN", "VPN دائم (Always-on)"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(lumixTr("Открыть системные настройки VPN Android", "Open Android system VPN settings", "打开 Android 系统 VPN 设置", "فتح إعدادات VPN في نظام Android"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
@@ -714,10 +734,10 @@ private fun AndroidPingSubScreen(
     var pingUrlDraft by remember(settings.pingTestUrl) { mutableStateOf(settings.pingTestUrl) }
     var pingTimeoutSlider by remember(settings.pingTimeoutSeconds) { mutableFloatStateOf(settings.pingTimeoutSeconds.toFloat()) }
 
-    AndroidSubScreenScaffold(title = "Пинг", onBack = onBack) {
+    AndroidSubScreenScaffold(title = lumixTr("Пинг", "Ping", "延迟测试", "البينغ"), onBack = onBack) {
         TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Метод проверки", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(lumixTr("Метод проверки", "Check method", "检测方式", "طريقة الفحص"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 SegmentedPillControl(
                     items = PingType.entries,
                     selectedItem = settings.pingType,
@@ -726,8 +746,8 @@ private fun AndroidPingSubScreen(
                 )
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Тайм-аут пинга", style = MaterialTheme.typography.titleSmall)
-                    Text("${pingTimeoutSlider.roundToInt()} сек", style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.primary)
+                    Text(lumixTr("Тайм-аут пинга", "Ping timeout", "延迟超时", "مهلة البينغ"), style = MaterialTheme.typography.titleSmall)
+                    Text("${pingTimeoutSlider.roundToInt()} ${lumixTr("с", "s", "秒", "ث")}", style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.primary)
                 }
                 AppleSlider(
                     value = pingTimeoutSlider,
@@ -745,15 +765,15 @@ private fun AndroidPingSubScreen(
                         pingUrlDraft = it
                         viewModel.setPingTestUrl(it)
                     },
-                    label = { Text("URL теста") },
+                    label = { Text(lumixTr("URL теста", "Test URL", "测试 URL", "رابط الفحص")) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
 
                 SettingsSwitchRow(
-                    title = "Пинг при открытии",
-                    subtitle = "Проверять задержку серверов при запуске",
+                    title = lumixTr("Пинг при открытии", "Ping on launch", "启动时检测延迟", "البينغ عند الفتح"),
+                    subtitle = lumixTr("Проверять задержку серверов при запуске", "Check server latency on startup", "启动时检测服务器延迟", "فحص استجابة الخوادم عند التشغيل"),
                     checked = settings.pingOnAppOpen,
                     onCheckedChange = viewModel::setPingOnAppOpen,
                 )
@@ -774,19 +794,19 @@ private fun AndroidSubscriptionsSubScreen(
     var subIntervalSlider by remember(settings.subUpdateIntervalHours) { mutableFloatStateOf(settings.subUpdateIntervalHours.toFloat()) }
     var subTimeoutSlider by remember(settings.subRequestTimeoutSeconds) { mutableFloatStateOf(settings.subRequestTimeoutSeconds.toFloat()) }
 
-    AndroidSubScreenScaffold(title = "Подписки", onBack = onBack) {
+    AndroidSubScreenScaffold(title = lumixTr("Подписки", "Subscriptions", "订阅", "الاشتراكات"), onBack = onBack) {
         TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingsSwitchRow(
-                    title = "Автообновление подписок",
-                    subtitle = "Фоновое обновление серверов по расписанию",
+                    title = lumixTr("Автообновление подписок", "Auto-update subscriptions", "自动更新订阅", "تحديث الاشتراكات تلقائياً"),
+                    subtitle = lumixTr("Фоновое обновление серверов по расписанию", "Background server refresh on schedule", "按计划后台更新服务器", "تحديث الخوادم في الخلفية حسب الجدول"),
                     checked = settings.subAutoUpdate,
                     onCheckedChange = viewModel::setSubAutoUpdate,
                 )
                 if (settings.subAutoUpdate) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Интервал", style = MaterialTheme.typography.titleSmall)
-                        Text("${subIntervalSlider.roundToInt()} ч", style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.primary)
+                        Text(lumixTr("Интервал", "Interval", "间隔", "الفاصل الزمني"), style = MaterialTheme.typography.titleSmall)
+                        Text("${subIntervalSlider.roundToInt()} ${lumixTr("ч", "h", "小时", "س")}", style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.primary)
                     }
                     AppleSlider(
                         value = subIntervalSlider,
@@ -799,14 +819,14 @@ private fun AndroidSubscriptionsSubScreen(
                     )
                 }
                 SettingsSwitchRow(
-                    title = "Обновление при открытии",
-                    subtitle = "Загружать свежие серверы при запуске",
+                    title = lumixTr("Обновление при открытии", "Update on launch", "启动时更新", "التحديث عند الفتح"),
+                    subtitle = lumixTr("Загружать свежие серверы при запуске", "Fetch fresh servers on startup", "启动时拉取最新服务器", "جلب أحدث الخوادم عند التشغيل"),
                     checked = settings.subUpdateOnAppOpen,
                     onCheckedChange = viewModel::setSubUpdateOnAppOpen,
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Тайм-аут запроса", style = MaterialTheme.typography.titleSmall)
-                    Text("${subTimeoutSlider.roundToInt()} сек", style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.primary)
+                    Text(lumixTr("Тайм-аут запроса", "Request timeout", "请求超时", "مهلة الطلب"), style = MaterialTheme.typography.titleSmall)
+                    Text("${subTimeoutSlider.roundToInt()} ${lumixTr("с", "s", "秒", "ث")}", style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.primary)
                 }
                 AppleSlider(
                     value = subTimeoutSlider,
@@ -823,8 +843,8 @@ private fun AndroidSubscriptionsSubScreen(
         TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SettingsSwitchRow(
-                    title = "Отправлять HWID устройства",
-                    subtitle = "Передавать модель, ОС и HWID при обновлении подписок",
+                    title = lumixTr("Отправлять HWID устройства", "Send device HWID", "发送设备 HWID", "إرسال معرّف الجهاز HWID"),
+                    subtitle = lumixTr("Передавать модель, ОС и HWID при обновлении подписок", "Send model, OS, and HWID when updating subscriptions", "更新订阅时附带型号、系统与 HWID", "إرسال الطراز والنظام و HWID عند تحديث الاشتراكات"),
                     checked = settings.sendDeviceInfo,
                     onCheckedChange = viewModel::setSendDeviceInfo,
                 )
@@ -866,7 +886,7 @@ private fun AndroidLanguageSubScreen(
     onBack: () -> Unit,
     onSelect: (AppLanguage) -> Unit,
 ) {
-    AndroidSubScreenScaffold(title = "Язык", onBack = onBack) {
+    AndroidSubScreenScaffold(title = lumixTr("Язык", "Language", "语言", "اللغة"), onBack = onBack) {
         AppLanguage.entries.forEach { lang ->
             val selected = lang == current
             TactilePressable(
@@ -900,11 +920,11 @@ private fun AndroidSystemSubScreen(
 ) {
     val context = LocalContext.current
 
-    AndroidSubScreenScaffold(title = "Система и отклик", onBack = onBack) {
+    AndroidSubScreenScaffold(title = lumixTr("Система и отклик", "System & Haptics", "系统与反馈", "النظام والاهتزاز"), onBack = onBack) {
         TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
             SettingsSwitchRow(
-                title = "Виброотклик (Haptics)",
-                subtitle = "Тактильная отдача при нажатии кнопок и тумблеров",
+                title = lumixTr("Виброотклик (Haptics)", "Haptics", "触感反馈", "الاهتزاز (Haptics)"),
+                subtitle = lumixTr("Тактильная отдача при нажатии кнопок и тумблеров", "Tactile feedback on buttons and toggles", "点击按钮和开关时的振动反馈", "استجابة لمسية عند الضغط على الأزرار والمفاتيح"),
                 checked = settings.hapticsEnabled,
                 onCheckedChange = viewModel::setHapticsEnabled,
             )
@@ -938,8 +958,8 @@ private fun AndroidSystemSubScreen(
                 Icon(Icons.Rounded.Widgets, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Плитка быстрых настроек", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("Добавить переключатель Lumix в шторку Android", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(lumixTr("Плитка быстрых настроек", "Quick Settings tile", "快捷设置磁贴", "مربع الإعدادات السريعة"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(lumixTr("Добавить переключатель Lumix в шторку Android", "Add a Lumix toggle to Android Quick Settings", "将 Lumix 开关添加到 Android 通知栏", "إضافة زر Lumix إلى لوحة الإعدادات السريعة"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -957,11 +977,16 @@ private fun AndroidDiagnosticsSubScreen(
     val clipboard = LocalClipboardManager.current
     val lastCrash = remember { app.querr.lumix.core.diagnostics.LumixCrashReporter.readLastCrash(context) }
 
-    AndroidSubScreenScaffold(title = "Диагностика", onBack = onBack) {
+    AndroidSubScreenScaffold(title = lumixTr("Диагностика", "Diagnostics", "诊断", "التشخيص"), onBack = onBack) {
         TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
             SettingsSwitchRow(
-                title = "Анонимная диагностика сбоев",
-                subtitle = "Отправлять технические отчёты только при багах/крашах (без ключей, ссылок подписок и IP)",
+                title = lumixTr("Анонимная диагностика сбоев", "Anonymous crash reporting", "匿名崩溃诊断", "تقارير الأعطال المجهولة"),
+                subtitle = lumixTr(
+                    "Отправлять технические отчёты только при багах/крашах (без ключей, ссылок подписок и IP)",
+                    "Send technical reports only on crashes/bugs (no keys, subscription links, or IPs)",
+                    "仅在崩溃或异常时发送技术报告（不含密钥、订阅链接与 IP）",
+                    "إرسال تقارير تقنية عند الأعطال فقط (بدون مفاتيح أو روابط اشتراك أو IP)",
+                ),
                 checked = settings.diagnosticsOptIn,
                 onCheckedChange = viewModel::setDiagnosticsOptIn,
             )
@@ -975,7 +1000,7 @@ private fun AndroidDiagnosticsSubScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "ID последнего сбоя",
+                            text = lumixTr("ID последнего сбоя", "Last crash ID", "最近崩溃 ID", "معرّف آخر عطل"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -986,7 +1011,7 @@ private fun AndroidDiagnosticsSubScreen(
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            text = "Укажите этот ID при обращении в поддержку.",
+                            text = lumixTr("Укажите этот ID при обращении в поддержку.", "Share this ID when contacting support.", "联系支持时请提供此 ID。", "أرفق هذا المعرّف عند التواصل مع الدعم."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1019,7 +1044,12 @@ private fun AndroidAboutSubScreen(
 
     val mainDescription = when (language) {
         AppLanguage.RU ->
-            "Lumix — кроссплатформенный VPN-клиент для удобного подключения по вашим ключам, конфигурациям и подпискам. Поддерживает движки sing-box и Xray, популярные протоколы (VLESS, VMess, Trojan, Shadowsocks, Hysteria 2, TUIC, WireGuard, SOCKS5, HTTP), гибкую маршрутизацию и раздельное туннелирование, проверку пинга, передачу подписок по локальной сети («По воздуху») и темы оформления."
+            lumixTr(
+                "Lumix — кроссплатформенный VPN-клиент для удобного подключения по вашим ключам, конфигурациям и подпискам. Поддерживает движки sing-box и Xray, популярные протоколы (VLESS, VMess, Trojan, Shadowsocks, Hysteria 2, TUIC, WireGuard, SOCKS5, HTTP), гибкую маршрутизацию и раздельное туннелирование, проверку пинга, передачу подписок по локальной сети («По воздуху») и темы оформления.",
+                "Lumix is a cross-platform VPN client for connecting with your own keys, configs, and subscriptions. It supports sing-box and Xray cores, popular protocols (VLESS, VMess, Trojan, Shadowsocks, Hysteria 2, TUIC, WireGuard, SOCKS5, HTTP), flexible routing and split tunneling, ping checks, local LAN sharing (AirShare), and custom themes.",
+                "Lumix 是一款跨平台 VPN 客户端，支持导入您的密钥、配置与订阅。内置 sing-box 与 Xray 核心，支持常见协议（VLESS、VMess、Trojan、Shadowsocks、Hysteria 2、TUIC、WireGuard、SOCKS5、HTTP）、灵活路由与分应用代理、延迟测试、局域网隔空传输以及主题外观。",
+                "Lumix هو عميل VPN متعدد المنصات للاتصال باستخدام مفاتيحك وإعداداتك واشتراكاتك الخاصة. يدعم نواتَي sing-box و Xray والبروتوكولات الشائعة (VLESS و VMess و Trojan و Shadowsocks و Hysteria 2 و TUIC و WireGuard و SOCKS5 و HTTP) والتوجيه المرن والنفق المقسم وفحص البينغ والنقل عبر الشبكة المحلية والسمات.",
+            )
         AppLanguage.EN ->
             "Lumix is a cross-platform VPN client for connecting with your own keys, configs, and subscriptions. Supports sing-box and Xray cores, popular protocols (VLESS, VMess, Trojan, Shadowsocks, Hysteria 2, TUIC, WireGuard, SOCKS5, HTTP), flexible routing & split tunneling, ping checks, local network AirShare transfer, and custom themes."
         AppLanguage.ZH ->
@@ -1030,7 +1060,12 @@ private fun AndroidAboutSubScreen(
 
     val importantNotice = when (language) {
         AppLanguage.RU ->
-            "Важно: Lumix — это всего лишь VPN-клиент. У него нет собственных серверов, и он не предоставляет VPN-подписки — для подключения нужно добавить собственный ключ, конфиг или подписку."
+            lumixTr(
+                "Важно: Lumix — это всего лишь VPN-клиент. У него нет собственных серверов, и он не предоставляет VPN-подписки — для подключения нужно добавить собственный ключ, конфиг или подписку.",
+                "Important: Lumix is strictly a VPN client. It has no servers of its own and does not provide VPN subscriptions — add your own key, config, or subscription to connect.",
+                "重要提示：Lumix 仅是一款 VPN 客户端，不提供自有服务器或 VPN 订阅。请自行添加密钥、配置或订阅以进行连接。",
+                "مهم: Lumix مجرد عميل VPN ولا يمتلك خوادم خاصة ولا يوفر اشتراكات — يجب إضافة مفتاحك أو إعداداتك أو اشتراكك الخاص للاتصال.",
+            )
         AppLanguage.EN ->
             "Important: Lumix is strictly a VPN client. It has no servers of its own and does not provide VPN subscriptions — you need to add your own key, config, or subscription to connect."
         AppLanguage.ZH ->
@@ -1048,7 +1083,7 @@ private fun AndroidAboutSubScreen(
         }
     }
 
-    AndroidSubScreenScaffold(title = "О Lumix", onBack = onBack) {
+    AndroidSubScreenScaffold(title = lumixTr("О Lumix", "About Lumix", "关于 Lumix", "حول Lumix"), onBack = onBack) {
         BentoTile(
             modifier = Modifier.fillMaxWidth().height(92.dp),
             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -1073,7 +1108,7 @@ private fun AndroidAboutSubScreen(
                     }
                     Column {
                         Text("Lumix", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text("Версия ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f))
+                        Text("${lumixTr("Версия", "Version", "版本", "الإصدار")} ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f))
                     }
                 }
                 TactilePressable(
@@ -1086,7 +1121,7 @@ private fun AndroidAboutSubScreen(
                     if (isChecking) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                     } else {
-                        Text("Обновления", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        Text(lumixTr("Обновления", "Updates", "检查更新", "التحديثات"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -1108,11 +1143,11 @@ private fun AndroidAboutSubScreen(
             }
         }
 
-        Text("Соцсети и поддержка автора", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(lumixTr("Соцсети и поддержка автора", "Social & Support", "社区与支持作者", "التواصل ودعم المطور"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 
         AndroidAboutLinkTile(
             title = "Telegram",
-            subtitle = "${AppLinks.TELEGRAM_HANDLE} — новости, обновления и связь",
+            subtitle = "${AppLinks.TELEGRAM_HANDLE} — ${lumixTr("новости, обновления и связь", "news, updates, and contact", "新闻、更新与联系", "الأخبار والتحديثات والتواصل")}",
             icon = Icons.AutoMirrored.Rounded.Send,
             onClick = { openOrCopy(AppLinks.TELEGRAM_URL, "Telegram") },
         )
@@ -1123,7 +1158,7 @@ private fun AndroidAboutSubScreen(
             onClick = { openOrCopy(AppLinks.GITHUB_REPO_URL, "GitHub") },
         )
         AndroidAboutLinkTile(
-            title = "Поддержать автора (DonationAlerts)",
+            title = lumixTr("Поддержать автора (DonationAlerts)", "Support the author (DonationAlerts)", "支持作者 (DonationAlerts)", "دعم المطور (DonationAlerts)"),
             subtitle = AppLinks.DONATION_ALERTS_LABEL,
             icon = Icons.Rounded.Favorite,
             onClick = { openOrCopy(AppLinks.DONATION_ALERTS_URL, "DonationAlerts") },
@@ -1140,8 +1175,8 @@ private fun AndroidAboutSubScreen(
                 Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Пройти первоначальную настройку заново", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("Запустить мастер настройки с первого шага", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(lumixTr("Пройти первоначальную настройку заново", "Run initial setup again", "重新运行初始向导", "إعادة الإعداد الأولي"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(lumixTr("Запустить мастер настройки с первого шага", "Restart the onboarding wizard from step 1", "从第一步重新配置 Lumix", "تشغيل معالج الإعداد من الخطوة الأولى"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }

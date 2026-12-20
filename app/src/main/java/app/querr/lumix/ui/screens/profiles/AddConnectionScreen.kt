@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.querr.lumix.ui.screens.dashboard.DashboardEvent
 import app.querr.lumix.ui.screens.dashboard.DashboardViewModel
 import app.querr.lumix.ui.theme.LumixTheme
+import app.querr.lumix.ui.theme.lumixTr
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -102,7 +103,7 @@ fun AddConnectionScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Добавить",
+                        text = lumixTr("Добавить", "Add", "添加", "إضافة"),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -127,8 +128,8 @@ fun AddConnectionScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 QuickImportCard(
-                    title = "Из буфера",
-                    subtitle = "Вставить",
+                    title = lumixTr("Из буфера", "Clipboard", "剪贴板", "من الحافظة"),
+                    subtitle = lumixTr("Вставить ссылку", "Paste link", "粘贴链接", "لصق رابط"),
                     icon = Icons.Rounded.ContentPaste,
                     onClick = {
                         val text = clipboard.getText()?.text?.trim()
@@ -141,16 +142,16 @@ fun AddConnectionScreen(
                 )
 
                 QuickImportCard(
-                    title = "QR-код",
-                    subtitle = "Камера",
+                    title = lumixTr("QR-код", "QR code", "二维码", "رمز QR"),
+                    subtitle = lumixTr("Камера", "Camera", "相机", "الكاميرا"),
                     icon = Icons.Rounded.QrCodeScanner,
                     onClick = onOpenQrScanner,
                     modifier = Modifier.weight(1f),
                 )
 
                 QuickImportCard(
-                    title = "По воздуху",
-                    subtitle = "По Wi-Fi",
+                    title = lumixTr("По воздуху", "AirShare", "隔空传输", "عبر الشبكة"),
+                    subtitle = lumixTr("По Wi-Fi", "Local Wi-Fi", "局域网", "Wi-Fi محلي"),
                     icon = Icons.Rounded.WifiTethering,
                     onClick = { showAirShareReceive = true },
                     modifier = Modifier.weight(1f),
@@ -188,12 +189,17 @@ fun AddConnectionScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        text = "Ссылка подписки или конфиг",
+                        text = lumixTr("Ссылка подписки или конфиг", "Subscription URL or config", "订阅链接或配置", "رابط الاشتراك أو الإعداد"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "Поддерживаются URL подписок (https://...), а также VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, WireGuard (.conf), SOCKS5 и HTTP(S).",
+                        text = lumixTr(
+                            "Поддерживаются URL подписок (https://...), а также VLESS, VMess, Trojan, Shadowsocks, Hysteria 2, TUIC, WireGuard (.conf), SOCKS5 и HTTP(S).",
+                            "Supports subscription URLs (https://...), as well as VLESS, VMess, Trojan, Shadowsocks, Hysteria 2, TUIC, WireGuard (.conf), SOCKS5, and HTTP(S).",
+                            "支持订阅链接 (https://...) 以及 VLESS、VMess、Trojan、Shadowsocks、Hysteria 2、TUIC、WireGuard (.conf)、SOCKS5 和 HTTP(S)。",
+                            "يدعم روابط الاشتراك (https://...) بالإضافة إلى VLESS و VMess و Trojan و Shadowsocks و Hysteria 2 و TUIC و WireGuard (.conf) و SOCKS5 و HTTP(S).",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -201,7 +207,7 @@ fun AddConnectionScreen(
                     OutlinedTextField(
                         value = inputText,
                         onValueChange = { inputText = it },
-                        label = { Text("URL подписки или ключ") },
+                        label = { Text(lumixTr("URL подписки или ключ", "Subscription URL or key", "订阅链接或密钥", "رابط الاشتراك أو المفتاح")) },
                         singleLine = false,
                         maxLines = 5,
                         modifier = Modifier.fillMaxWidth(),
@@ -212,7 +218,7 @@ fun AddConnectionScreen(
                         OutlinedTextField(
                             value = customName,
                             onValueChange = { customName = it },
-                            label = { Text("Название подписки (необязательно)") },
+                            label = { Text(lumixTr("Название подписки (необязательно)", "Subscription name (optional)", "订阅名称（可选）", "اسم الاشتراك (اختياري)")) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
@@ -245,7 +251,7 @@ fun AddConnectionScreen(
                                 modifier = Modifier.size(20.dp),
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Импортировать")
+                            Text(lumixTr("Импортировать", "Import", "导入", "استيراد"))
                         }
                     }
                 }

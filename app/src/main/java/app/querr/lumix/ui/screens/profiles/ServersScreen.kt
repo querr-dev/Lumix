@@ -92,6 +92,7 @@ import app.querr.lumix.ui.screens.dashboard.DashboardEvent
 import app.querr.lumix.ui.screens.dashboard.DashboardViewModel
 import app.querr.lumix.ui.screens.dashboard.ServerProfileUiItem
 import app.querr.lumix.ui.theme.LumixTheme
+import app.querr.lumix.ui.theme.lumixTr
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import app.querr.lumix.core.common.LumixDeepLinkCommand
@@ -202,7 +203,7 @@ fun ServersScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Серверы",
+                        text = lumixTr("Серверы", "Servers", "服务器", "الخوادم"),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -274,7 +275,7 @@ fun ServersScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Поиск сервера или протокола…") },
+                placeholder = { Text(lumixTr("Поиск сервера или протокола…", "Search server or protocol…", "搜索服务器或协议…", "ابحث عن خادم أو بروتوكول…")) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -320,7 +321,7 @@ fun ServersScreen(
                     leadingIcon = {
                         Icon(Icons.Rounded.Sort, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
-                    label = { Text("По пингу") },
+                    label = { Text(lumixTr("По пингу", "By ping", "按延迟", "حسب البينغ")) },
                 )
             }
 
@@ -355,7 +356,7 @@ fun ServersScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = "${filteredItems.size} серверов",
+                                    text = "${filteredItems.size} ${lumixTr("серверов", "servers", "个服务器", "خادم")}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -390,7 +391,7 @@ fun ServersScreen(
                                 ) {
                                     Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Поделиться QR")
+                                    Text(lumixTr("Поделиться QR", "Share QR", "分享二维码", "مشاركة QR"))
                                 }
                                 Button(
                                     onClick = {
@@ -401,7 +402,7 @@ fun ServersScreen(
                                 ) {
                                     Icon(Icons.Rounded.WifiTethering, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("По воздуху")
+                                    Text(lumixTr("По воздуху", "AirShare", "隔空传输", "عبر الشبكة"))
                                 }
                             }
                         }
@@ -426,13 +427,18 @@ fun ServersScreen(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "Список серверов пуст",
+                            text = lumixTr("Список серверов пуст", "Server list is empty", "服务器列表为空", "قائمة الخوادم فارغة"),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Добавьте URL-подписку, вставьте ключ или отсканируйте QR-код",
+                            text = lumixTr(
+                                "Добавьте URL-подписку, вставьте ключ или отсканируйте QR-код",
+                                "Add a subscription URL, paste a key, or scan a QR code",
+                                "添加订阅链接、粘贴密钥或扫描二维码",
+                                "أضف رابط اشتراك أو الصق مفتاحاً أو امسح رمز QR",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -440,7 +446,7 @@ fun ServersScreen(
                         Button(onClick = onOpenAddScreen) {
                             Icon(Icons.Rounded.Add, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Добавить")
+                            Text(lumixTr("Добавить", "Add", "添加", "إضافة"))
                         }
                     }
                 }
@@ -575,7 +581,12 @@ fun ServersScreen(
                         }
                     }
                     Text(
-                        text = "Отсканируйте QR или нажмите на ссылку ниже, чтобы скопировать:",
+                        text = lumixTr(
+                            "Отсканируйте QR или нажмите на ссылку ниже, чтобы скопировать:",
+                            "Scan the QR code or tap the link below to copy:",
+                            "扫描二维码或点击下方链接复制：",
+                            "امسح رمز QR أو اضغط على الرابط أدناه للنسخ:",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -622,7 +633,7 @@ fun ServersScreen(
                     ) {
                         Icon(Icons.Rounded.WifiTethering, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("По воздуху (Wi-Fi)")
+                        Text(lumixTr("По воздуху (Wi-Fi)", "AirShare (Wi-Fi)", "隔空传输 (Wi-Fi)", "عبر الشبكة (Wi-Fi)"))
                     }
                     OutlinedButton(
                         onClick = {
@@ -634,7 +645,7 @@ fun ServersScreen(
                     ) {
                         Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Сохранить как JSON")
+                        Text(lumixTr("Сохранить как JSON", "Save as JSON", "保存为 JSON", "حفظ كـ JSON"))
                     }
                 }
             },
@@ -645,12 +656,12 @@ fun ServersScreen(
                         Toast.makeText(context, "Ссылка скопирована", Toast.LENGTH_SHORT).show()
                     },
                 ) {
-                    Text("Копировать")
+                    Text(lumixTr("Копировать", "Copy", "复制", "نسخ"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { qrSharePayload = null }) {
-                    Text("Закрыть")
+                    Text(lumixTr("Закрыть", "Close", "关闭", "إغلاق"))
                 }
             },
         )
@@ -724,7 +735,7 @@ private fun AutoSelectServerRow(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Автовыбор",
+                text = lumixTr("Автовыбор", "Auto-select", "自动选择", "اختيار تلقائي"),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -732,9 +743,14 @@ private fun AutoSelectServerRow(
             )
             Text(
                 text = if (isSelected && activeProfileName != null) {
-                    "Самый быстрый · $activeProfileName"
+                    "${lumixTr("Самый быстрый", "Fastest", "最快", "الأسرع")} · $activeProfileName"
                 } else {
-                    "Автоматически выбирать сервер с минимальным пингом"
+                    lumixTr(
+                        "Автоматически выбирать сервер с минимальным пингом",
+                        "Automatically pick the server with the lowest ping",
+                        "自动选择延迟最低的服务器",
+                        "اختيار الخادم الأقل بينغ تلقائياً",
+                    )
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -817,7 +833,11 @@ private fun SwipeableServerRow(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (item.isExcludedFromAutoSelect) "В автовыбор" else "Исключить",
+                    text = if (item.isExcludedFromAutoSelect) {
+                        lumixTr("В автовыбор", "Include", "加入自动", "تضمين")
+                    } else {
+                        lumixTr("Исключить", "Exclude", "排除", "استبعاد")
+                    },
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = fgColor,
@@ -907,7 +927,7 @@ private fun DedicatedServerRow(
                         color = MaterialTheme.colorScheme.surfaceContainerHighest,
                     ) {
                         Text(
-                            text = "Без авто",
+                            text = lumixTr("Без авто", "No auto", "不自动", "مستثنى"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),

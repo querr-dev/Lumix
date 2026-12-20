@@ -223,10 +223,10 @@ private fun DockCenterPowerButton(
 
     val bgColor by animateColorAsState(
         targetValue = when {
-            isConnected -> ext.connected
+            isConnected -> MaterialTheme.colorScheme.primary
             isBusy -> ext.connecting
             isError -> MaterialTheme.colorScheme.error
-            else -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.surfaceContainerHighest
         },
         animationSpec = tween(260),
         label = "dockPowerBg",
@@ -234,10 +234,10 @@ private fun DockCenterPowerButton(
 
     val iconTint by animateColorAsState(
         targetValue = when {
-            isConnected -> ext.onConnected
+            isConnected -> MaterialTheme.colorScheme.onPrimary
             isBusy -> Color(0xFF1F1304)
             isError -> MaterialTheme.colorScheme.onError
-            else -> MaterialTheme.colorScheme.onPrimary
+            else -> MaterialTheme.colorScheme.onSurface
         },
         animationSpec = tween(260),
         label = "dockPowerTint",

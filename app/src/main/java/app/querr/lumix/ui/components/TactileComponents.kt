@@ -170,7 +170,11 @@ fun TactilePressable(
                 watermarkSize = watermarkSize,
             )
         }
-        Box(modifier = Modifier.padding(contentPadding), content = content)
+        if (contentPadding == PaddingValues(0.dp)) {
+            content()
+        } else {
+            Box(modifier = Modifier.padding(contentPadding), content = content)
+        }
     }
 }
 
@@ -233,7 +237,11 @@ fun TactileCard(
                     watermarkSize = watermarkSize,
                 )
             }
+            if (contentPadding == PaddingValues(0.dp)) {
+            content()
+        } else {
             Box(modifier = Modifier.padding(contentPadding), content = content)
+        }
         }
     }
 }
@@ -421,10 +429,10 @@ fun PrimaryConnectButton(
 
     val baseColor by animateColorAsState(
         targetValue = when {
-            isConnected -> ext.connected
+            isConnected -> MaterialTheme.colorScheme.primary
             isBusy -> ext.connecting
             isError -> MaterialTheme.colorScheme.error
-            else -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.surfaceContainerHighest
         },
         animationSpec = tween(320),
         label = "primaryConnectBase",
@@ -432,10 +440,10 @@ fun PrimaryConnectButton(
 
     val iconTint by animateColorAsState(
         targetValue = when {
-            isConnected -> ext.onConnected
+            isConnected -> MaterialTheme.colorScheme.onPrimary
             isBusy -> Color(0xFF1F1304)
             isError -> MaterialTheme.colorScheme.onError
-            else -> MaterialTheme.colorScheme.onPrimary
+            else -> MaterialTheme.colorScheme.onSurface
         },
         animationSpec = tween(320),
         label = "primaryConnectIcon",

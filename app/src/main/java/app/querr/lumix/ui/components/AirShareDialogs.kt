@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.querr.lumix.core.network.AirSharePayload
 import app.querr.lumix.core.network.AndroidAirShareManager
 import app.querr.lumix.ui.theme.LumixTheme
+import app.querr.lumix.ui.theme.lumixTr
 import kotlinx.coroutines.launch
 
 @Composable
@@ -124,7 +125,7 @@ fun AirShareSendDialog(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                     )
-                    Text("Отправить по воздуху", fontWeight = FontWeight.SemiBold)
+                    Text(lumixTr("Отправить по воздуху", "Send via AirShare", "隔空发送", "الإرسال عبر الشبكة المحلية"), fontWeight = FontWeight.SemiBold)
                 }
                 IconButton(
                     onClick = {
@@ -146,7 +147,12 @@ fun AirShareSendDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Откройте «Добавить → По воздуху» на принимающем устройстве в той же сети Wi-Fi.",
+                    text = lumixTr(
+                        "Откройте «Добавить → По воздуху» на принимающем устройстве в той же сети Wi-Fi.",
+                        "Open \"Add → AirShare\" on the receiving device on the same Wi-Fi network.",
+                        "请在同一个 Wi-Fi 网络下的接收设备上打开「添加 → 隔空传输」。",
+                        "افتح «إضافة ← النقل عبر الشبكة المحلية» على الجهاز المستلم المتصل بنفس شبكة Wi-Fi.",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -166,13 +172,23 @@ fun AirShareSendDialog(
                                 strokeWidth = 2.dp,
                             )
                             Text(
-                                text = "Поиск устройств в локальной сети…",
+                                text = lumixTr(
+                                    "Поиск устройств в локальной сети…",
+                                    "Searching for devices on the local network…",
+                                    "正在搜索局域网内的设备…",
+                                    "جارٍ البحث عن أجهزة في الشبكة المحلية…",
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
                     }
                     Text(
-                        text = "Не видите устройство? Проверьте, что оба устройства в одной сети Wi-Fi (без AP Isolation), или используйте подключение по IP / QR-код.",
+                        text = lumixTr(
+                            "Не видите устройство? Проверьте, что оба устройства в одной сети Wi-Fi (без AP Isolation), или используйте подключение по IP / QR-код.",
+                            "Can't see the device? Check that both devices are on the same Wi-Fi (with AP Isolation disabled), or use connect by IP / QR code.",
+                            "看不到设备？请确认两台设备在同一个 Wi-Fi 下（未开启 AP 隔离），或使用按 IP 连接 / 二维码。",
+                            "لا يظهر الجهاز؟ تأكد من اتصال الجهازين بنفس شبكة Wi-Fi (بدون عزل AP) أو استخدم الاتصال عبر IP / رمز QR.",
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -252,7 +268,11 @@ fun AirShareSendDialog(
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                 ) {
                     Text(
-                        text = if (showDirectInput) "Скрыть подключение по IP" else "Подключиться по IP",
+                        text = if (showDirectInput) {
+                            lumixTr("Скрыть подключение по IP", "Hide connect by IP", "隐藏按 IP 连接", "إخفاء الاتصال عبر IP")
+                        } else {
+                            lumixTr("Подключиться по IP", "Connect by IP", "按 IP 连接", "الاتصال عبر IP")
+                        },
                         style = MaterialTheme.typography.labelMedium,
                     )
                 }
@@ -262,7 +282,7 @@ fun AirShareSendDialog(
                         OutlinedTextField(
                             value = directEndpoint,
                             onValueChange = { directEndpoint = it },
-                            label = { Text("IP:порт получателя") },
+                            label = { Text(lumixTr("IP:порт получателя", "Receiver IP:port", "接收端 IP:端口", "IP:منفذ المستلم")) },
                             placeholder = { Text("192.168.1.42:54321") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
@@ -270,7 +290,7 @@ fun AirShareSendDialog(
                         OutlinedTextField(
                             value = directToken,
                             onValueChange = { directToken = it },
-                            label = { Text("Токен (необязательно)") },
+                            label = { Text(lumixTr("Токен (необязательно)", "Token (optional)", "令牌（可选）", "الرمز (اختياري)")) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -300,7 +320,7 @@ fun AirShareSendDialog(
                             },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text("Отправить по IP")
+                            Text(lumixTr("Отправить по IP", "Send by IP", "按 IP 发送", "إرسال عبر IP"))
                         }
                     }
                 }
@@ -340,7 +360,7 @@ fun AirShareSendDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Закрыть")
+                Text(lumixTr("Закрыть", "Close", "关闭", "إغلاق"))
             }
         },
     )
@@ -391,20 +411,20 @@ fun AirShareReceiveDialog(
             },
             shape = RoundedCornerShape(26.dp),
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            title = { Text("Входящая передача", fontWeight = FontWeight.SemiBold) },
+            title = { Text(lumixTr("Входящая передача", "Incoming transfer", "收到传入共享", "نقل وارد"), fontWeight = FontWeight.SemiBold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Отправитель: ${payload.senderName}",
+                        text = "${lumixTr("Отправитель", "Sender", "发送者", "المرسل")}: ${payload.senderName}",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = "Тип: ${
+                        text = "${lumixTr("Тип", "Type", "类型", "النوع")}: ${
                             when (payload.type) {
-                                "subscription" -> "Подписка"
-                                "json" -> "JSON-конфигурация"
-                                else -> "Ссылка / ключ"
+                                "subscription" -> lumixTr("Подписка", "Subscription", "订阅", "اشتراك")
+                                "json" -> lumixTr("JSON-конфигурация", "JSON configuration", "JSON 配置", "إعدادات JSON")
+                                else -> lumixTr("Ссылка / ключ", "Link / key", "链接 / 密钥", "رابط / مفتاح")
                             }
                         }",
                         style = MaterialTheme.typography.bodyMedium,
@@ -432,14 +452,14 @@ fun AirShareReceiveDialog(
                         onAccepted(payload)
                     },
                 ) {
-                    Text("Принять")
+                    Text(lumixTr("Принять", "Accept", "接收", "قبول"))
                 }
             },
             dismissButton = {
                 OutlinedButton(
                     onClick = { manager.dismissIncoming() },
                 ) {
-                    Text("Отклонить")
+                    Text(lumixTr("Отклонить", "Decline", "拒绝", "رفض"))
                 }
             },
         )
@@ -458,7 +478,7 @@ fun AirShareReceiveDialog(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                     )
-                    Text("Приём по воздуху", fontWeight = FontWeight.SemiBold)
+                    Text(lumixTr("Приём по воздуху", "Receive via AirShare", "隔空接收", "الاستقبال عبر الشبكة المحلية"), fontWeight = FontWeight.SemiBold)
                 }
             },
             text = {
@@ -478,12 +498,22 @@ fun AirShareReceiveDialog(
                             )
                             Column {
                                 Text(
-                                    text = "Устройство видно в локальной сети",
+                                    text = lumixTr(
+                                        "Устройство видно в локальной сети",
+                                        "This device is visible on the local network",
+                                        "设备已在局域网中可见",
+                                        "الجهاز مرئي على الشبكة المحلية",
+                                    ),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
-                                    text = "Зашифрованный канал ECDH + AES-GCM активен, пока открыто это окно.",
+                                    text = lumixTr(
+                                        "Зашифрованный канал ECDH + AES-GCM активен, пока открыто это окно.",
+                                        "An encrypted ECDH + AES-GCM channel is active while this window is open.",
+                                        "此窗口打开期间，ECDH + AES-GCM 加密通道保持开启。",
+                                        "القناة المشفرة ECDH + AES-GCM نشطة طالما هذه النافذة مفتوحة.",
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -491,7 +521,12 @@ fun AirShareReceiveDialog(
                         }
                     }
                     Text(
-                        text = "На втором устройстве нажмите «Поделиться QR → По воздуху» и выберите это устройство. Если устройства не видят друг друга — проверьте Wi-Fi (AP Isolation) или используйте прямой IP / QR-код.",
+                        text = lumixTr(
+                            "На втором устройстве нажмите «Поделиться QR → По воздуху» и выберите это устройство. Если устройства не видят друг друга — проверьте Wi-Fi (AP Isolation) или используйте прямой IP / QR-код.",
+                            "On the other device, tap \"Share QR → AirShare\" and select this device. If devices cannot see each other, check Wi-Fi (AP Isolation) or use direct IP / QR code.",
+                            "在另一台设备上点击「分享二维码 → 隔空传输」并选择此设备。如果无法互相发现，请检查 Wi-Fi（AP 隔离）或使用直连 IP / 二维码。",
+                            "على الجهاز الآخر اضغط «مشاركة QR ← النقل عبر الشبكة المحلية» واختر هذا الجهاز. إذا لم يتعرف الجهازان على بعضهما، تحقق من Wi-Fi (عزل AP) أو استخدم IP مباشر / رمز QR.",
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -514,7 +549,7 @@ fun AirShareReceiveDialog(
             },
             confirmButton = {
                 TextButton(onClick = onDismiss) {
-                    Text("Отмена")
+                    Text(lumixTr("Отмена", "Cancel", "取消", "إلغاء"))
                 }
             },
         )

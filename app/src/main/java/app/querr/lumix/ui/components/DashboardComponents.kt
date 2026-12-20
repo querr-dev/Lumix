@@ -105,6 +105,7 @@ import app.querr.lumix.domain.model.Subscription
 import app.querr.lumix.domain.model.TrafficStats
 import app.querr.lumix.domain.model.VpnState
 import app.querr.lumix.ui.theme.LumixTheme
+import app.querr.lumix.ui.theme.lumixTr
 import app.querr.lumix.ui.theme.tabular
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -410,11 +411,15 @@ fun LumixConnectionHero(
                 ) {
                     Text(
                         text = when (vpnState) {
-                            is VpnState.Connected -> "Подключено"
-                            is VpnState.Connecting -> "Подключение…"
-                            is VpnState.Disconnecting -> "Отключение…"
-                            is VpnState.Error -> "Ошибка"
-                            is VpnState.Disconnected -> if (hasSelectedProfile) "Отключено" else "Выберите узел"
+                            is VpnState.Connected -> lumixTr("Подключено", "Connected", "已连接", "متصل")
+                            is VpnState.Connecting -> lumixTr("Подключение…", "Connecting…", "连接中…", "جارٍ الاتصال…")
+                            is VpnState.Disconnecting -> lumixTr("Отключение…", "Disconnecting…", "断开中…", "جارٍ قطع الاتصال…")
+                            is VpnState.Error -> lumixTr("Ошибка", "Error", "错误", "خطأ")
+                            is VpnState.Disconnected -> if (hasSelectedProfile) {
+                                lumixTr("Отключено", "Disconnected", "未连接", "غير متصل")
+                            } else {
+                                lumixTr("Выберите узел", "Choose a node", "选择节点", "اختر خادماً")
+                            }
                         },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
@@ -462,7 +467,7 @@ fun LumixConnectionHero(
                             .clip(RoundedCornerShape(2.dp))
                             .background(
                                 if (isConnected) {
-                                    LumixTheme.extendedColors.connected
+                                    MaterialTheme.colorScheme.primary
                                 } else if (isBusy) {
                                     LumixTheme.extendedColors.connecting
                                 } else {
@@ -482,9 +487,9 @@ fun LumixConnectionHero(
                     Text(
                         text = when (vpnState) {
                             is VpnState.Error -> vpnState.message
-                            is VpnState.Connecting -> "Установка защищённого туннеля…"
-                            is VpnState.Disconnecting -> "Завершение сессии…"
-                            else -> "Нажмите кнопку слева для подключения"
+                            is VpnState.Connecting -> lumixTr("Установка защищённого туннеля…", "Establishing secure tunnel…", "正在建立安全隧道…", "جارٍ إنشاء نفق آمن…")
+                            is VpnState.Disconnecting -> lumixTr("Завершение сессии…", "Closing session…", "正在断开会话…", "جارٍ إنهاء الجلسة…")
+                            else -> lumixTr("Нажмите кнопку слева для подключения", "Tap the button to connect", "点击左侧按钮连接", "اضغط على الزر للاتصال")
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (vpnState is VpnState.Error) {
@@ -720,10 +725,10 @@ fun SelectedServerCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = when {
-                        profile != null && isAutoSelect -> "Авто · ${profile.name}"
+                        profile != null && isAutoSelect -> "${lumixTr("Авто", "Auto", "自动", "تلقائي")} · ${profile.name}"
                         profile != null -> profile.name
-                        isAutoSelect -> "Автовыбор лучшего сервера"
-                        else -> "Нет выбранного сервера"
+                        isAutoSelect -> lumixTr("Автовыбор лучшего сервера", "Auto-select best server", "自动选择最佳服务器", "اختيار أفضل خادم تلقائياً")
+                        else -> lumixTr("Нет выбранного сервера", "No server selected", "未选择服务器", "لم يتم اختيار خادم")
                     },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
@@ -733,7 +738,7 @@ fun SelectedServerCard(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = profile?.protocolBadge ?: "Нажмите, чтобы добавить подписку или ключ",
+                    text = profile?.protocolBadge ?: lumixTr("Нажмите, чтобы добавить подписку или ключ", "Tap to add a subscription or key", "点击添加订阅或密钥", "اضغط لإضافة اشتراك أو مفتاح"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -798,7 +803,7 @@ fun RealtimeStatsCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             StatColumn(
-                label = "Загрузка",
+                label = lumixTr("Загрузка", "Download", "下载", "تنزيل"),
                 speed = Formatters.formatSpeed(stats.downloadSpeedBps),
                 total = Formatters.formatBytes(stats.sessionDownloadBytes),
                 icon = Icons.Rounded.ArrowDownward,
@@ -815,7 +820,7 @@ fun RealtimeStatsCard(
             )
 
             StatColumn(
-                label = "Отдача",
+                label = lumixTr("Отдача", "Upload", "上传", "رفع"),
                 speed = Formatters.formatSpeed(stats.uploadSpeedBps),
                 total = Formatters.formatBytes(stats.sessionUploadBytes),
                 icon = Icons.Rounded.ArrowUpward,
@@ -878,7 +883,7 @@ fun RoutingModeSelector(
     val modes = RoutingMode.entries
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
-            text = "Маршрутизация",
+            text = lumixTr("Маршрутизация", "Routing", "路由", "التوجيه"),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
@@ -895,9 +900,9 @@ fun RoutingModeSelector(
                 ) {
                     Text(
                         text = when (mode) {
-                            RoutingMode.ALL_TRAFFIC -> "Весь трафик"
-                            RoutingMode.BYPASS_RU_AND_LAN -> "РФ"
-                            RoutingMode.PER_APP -> "Приложения"
+                            RoutingMode.ALL_TRAFFIC -> lumixTr("Весь трафик", "All traffic", "全局流量", "كل الحركة")
+                            RoutingMode.BYPASS_RU_AND_LAN -> lumixTr("Обход РФ", "RU Bypass", "分流", "استثناء محلي")
+                            RoutingMode.PER_APP -> lumixTr("Приложения", "Apps", "按应用", "التطبيقات")
                         },
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
@@ -976,7 +981,7 @@ fun SubscriptionSummaryCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "До: ${Formatters.formatExpireDate(userInfo?.expireTimestampSec)}",
+                        text = "${lumixTr("До", "Expires", "有效期", "ينتهي")}: ${Formatters.formatExpireDate(userInfo?.expireTimestampSec)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (userInfo?.isExpired() == true) {
                             MaterialTheme.colorScheme.error
@@ -1067,7 +1072,7 @@ fun SubscriptionSummaryCard(
 
                 Text(
                     text = if (userInfo.isUnlimited) {
-                        "${Formatters.formatBytes(userInfo.usedBytes)} / Безлимит"
+                        "${Formatters.formatBytes(userInfo.usedBytes)} / ${lumixTr("Безлимит", "Unlimited", "不限流量", "غير محدود")}"
                     } else {
                         "${Formatters.formatBytes(userInfo.usedBytes)} / ${Formatters.formatBytes(userInfo.totalBytes)}"
                     },
@@ -1125,10 +1130,10 @@ fun LatencyBadge(
     val extended = LumixTheme.extendedColors
     val (text, color) = when {
         latencyMs == null -> "—" to MaterialTheme.colorScheme.onSurfaceVariant
-        latencyMs < 0 -> "Таймаут" to extended.latencyPoor
-        latencyMs <= 120 -> "$latencyMs мс" to extended.latencyGood
-        latencyMs <= 280 -> "$latencyMs мс" to extended.latencyMedium
-        else -> "$latencyMs мс" to extended.latencyPoor
+        latencyMs < 0 -> lumixTr("Таймаут", "Timeout", "超时", "انتهت المهلة") to extended.latencyPoor
+        latencyMs <= 120 -> "$latencyMs ${lumixTr("мс", "ms", "ms", "مللي")}" to extended.latencyGood
+        latencyMs <= 280 -> "$latencyMs ${lumixTr("мс", "ms", "ms", "مللي")}" to extended.latencyMedium
+        else -> "$latencyMs ${lumixTr("мс", "ms", "ms", "مللي")}" to extended.latencyPoor
     }
 
     Surface(

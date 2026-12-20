@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import app.querr.lumix.core.common.Formatters
 import app.querr.lumix.core.update.AppUpdateState
 import app.querr.lumix.core.update.AvailableAppUpdate
+import app.querr.lumix.ui.theme.lumixTr
 import kotlin.math.roundToInt
 
 @Composable
@@ -75,7 +76,7 @@ fun AppUpdateDialogHost(
         title = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "Доступно обновление Lumix",
+                    text = lumixTr("Доступно обновление Lumix", "Lumix update available", "发现 Lumix 新版本", "يتوفر تحديث لـ Lumix"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -173,7 +174,12 @@ fun AppUpdateDialogHost(
 
                     is AppUpdateState.ReadyToInstall -> {
                         Text(
-                            text = "Пакет скачан и проверен по SHA-256. Подтвердите установку в системном окне.",
+                            text = lumixTr(
+                                "Пакет скачан и проверен по SHA-256. Подтвердите установку в системном окне.",
+                                "Package downloaded and verified via SHA-256. Confirm installation in the system prompt.",
+                                "安装包已下载并通过 SHA-256 校验，请在系统窗口确认安装。",
+                                "تم تنزيل الحزمة والتحقق منها عبر SHA-256. أكّد التثبيت في نافذة النظام.",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -202,17 +208,17 @@ fun AppUpdateDialogHost(
             when (updateState) {
                 is AppUpdateState.Downloading -> {
                     TextButton(onClick = onCancelDownload) {
-                        Text("Отменить")
+                        Text(lumixTr("Отменить", "Cancel", "取消", "إلغاء"))
                     }
                 }
                 is AppUpdateState.ReadyToInstall -> {
                     Button(onClick = { onInstallReadyApk(updateState.apkFile) }) {
-                        Text("Установить")
+                        Text(lumixTr("Установить", "Install", "安装", "تثبيت"))
                     }
                 }
                 else -> {
                     Button(onClick = { onStartDownload(activeUpdate) }) {
-                        Text(if (updateState is AppUpdateState.Error) "Повторить" else "Обновить")
+                        Text(if (updateState is AppUpdateState.Error) lumixTr("Повторить", "Retry", "重试", "إعادة المحاولة") else lumixTr("Обновить", "Update", "更新", "تحديث"))
                     }
                 }
             }
@@ -238,7 +244,7 @@ fun AppUpdateDialogHost(
                     }
                     if (!activeUpdate.isMandatory) {
                         TextButton(onClick = onDismiss) {
-                            Text("Позже")
+                            Text(lumixTr("Позже", "Later", "稍后", "لاحقاً"))
                         }
                     }
                 }
