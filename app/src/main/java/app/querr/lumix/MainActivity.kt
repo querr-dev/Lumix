@@ -54,6 +54,14 @@ class MainActivity : ComponentActivity() {
                 appIconManager.ensureValidLauncherIcon()
             }
             val currentSettings = settingsDataStore.settingsFlow.first()
+            app.querr.lumix.core.diagnostics.LumixCrashReporter.install(
+                context = applicationContext,
+                isOptInProvider = { currentSettings.diagnosticsOptIn },
+            )
+            app.querr.lumix.core.diagnostics.LumixCrashReporter.flushPendingAsync(
+                context = applicationContext,
+                isOptIn = currentSettings.diagnosticsOptIn,
+            )
             appUpdateManager.checkOnStartupIfEnabled(currentSettings.autoCheckAppUpdates)
         }
 

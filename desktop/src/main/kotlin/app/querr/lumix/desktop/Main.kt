@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -220,6 +221,16 @@ fun main(args: Array<String>) {
         val singBoxPath = remember { engine.resolveSingBoxExecutable()?.absolutePath }
         val xrayPath = remember { engine.resolveXrayExecutable()?.absolutePath }
         val uiState by viewModel.uiState.collectAsState()
+
+        LaunchedEffect(Unit) {
+            app.querr.lumix.desktop.core.DesktopCrashReporter.install(
+                isOptInProvider = { viewModel.uiState.value.settings.diagnosticsOptIn },
+                coreEngineProvider = { viewModel.uiState.value.settings.coreEngine.title },
+            )
+            app.querr.lumix.desktop.core.DesktopCrashReporter.flushPendingAsync(
+                isOptIn = viewModel.uiState.value.settings.diagnosticsOptIn,
+            )
+        }
 
         var isWindowVisible by remember { mutableStateOf(true) }
         var isTrayMenuOpen by remember { mutableStateOf(false) }

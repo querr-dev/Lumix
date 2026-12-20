@@ -1039,6 +1039,12 @@ fun DesktopDiagnosticsSettingsScreen(
     onOpenLogs: () -> Unit,
 ) {
     val s = LumixDesktopStrings
+    val clipboard = LocalClipboardManager.current
+    val lastCrash = remember { app.querr.lumix.desktop.core.DesktopCrashReporter.readLastCrash() }
+    val isEn = s === DesktopStringsEn
+    val isZh = s === DesktopStringsZh
+    val isAr = s === DesktopStringsAr
+
     SettingsSubScreenScaffold(title = s.secDiagnostics, onBack = onBack) {
         TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
             BentoSwitchRow(
@@ -1047,6 +1053,54 @@ fun DesktopDiagnosticsSettingsScreen(
                 checked = uiState.settings.diagnosticsOptIn,
                 onCheckedChange = onSetDiagnosticsOptIn,
             )
+        }
+
+        if (lastCrash != null) {
+            TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = when {
+                                isEn -> "Last crash report ID"
+                                isZh -> "最近崩溃报告 ID"
+                                isAr -> "معرّف آخر تقرير عطل"
+                                else -> "ID последнего сбоя"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "\u2066${lastCrash.incidentId}\u2069",
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = when {
+                                isEn -> "Share this ID with support to locate the report."
+                                isZh -> "向支持提供此 ID 以便快速定位问题。"
+                                isAr -> "أرسل هذا المعرّف للدعم للعثور على التقرير."
+                                else -> "Укажите этот ID при обращении в поддержку."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(
+                        onClick = { clipboard.setText(AnnotatedString(lastCrash.incidentId)) },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = s.copy,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
         }
 
         TactilePressable(

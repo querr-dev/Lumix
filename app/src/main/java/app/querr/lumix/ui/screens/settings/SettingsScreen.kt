@@ -915,6 +915,10 @@ private fun AndroidDiagnosticsSubScreen(
     onBack: () -> Unit,
     viewModel: SettingsViewModel,
 ) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val lastCrash = remember { app.querr.lumix.core.diagnostics.LumixCrashReporter.readLastCrash(context) }
+
     AndroidSubScreenScaffold(title = "Диагностика", onBack = onBack) {
         TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
             SettingsSwitchRow(
@@ -923,6 +927,41 @@ private fun AndroidDiagnosticsSubScreen(
                 checked = settings.diagnosticsOptIn,
                 onCheckedChange = viewModel::setDiagnosticsOptIn,
             )
+        }
+        if (lastCrash != null) {
+            TactileCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "ID последнего сбоя",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = lastCrash.incidentId,
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = "Укажите этот ID при обращении в поддержку.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = { clipboard.setText(AnnotatedString(lastCrash.incidentId)) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = "Копировать ID",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
         }
     }
 }
