@@ -21,8 +21,8 @@
   },
   "macos": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v2.0.0/Lumix-macOS-x64.dmg",
-    "sha256": "3aaff5caab116b02da96cb6664eef291345da2bcfe5881a5c221f4ffeb4b21a7",
-    "sizeBytes": 160609716
+    "sha256": "4f9b91a1b39a096d06d5408343582b5c6fe179c5da758d60b4d634678d4ec66d",
+    "sizeBytes": 160564111
   },
   "linux": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v2.0.0/Lumix-Linux-x64.tar.gz",
