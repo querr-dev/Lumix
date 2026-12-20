@@ -11,8 +11,8 @@
   },
   "androidTv": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v2.0.0/LumixTV-2.0.0-release.apk",
-    "sha256": "49b87d418849decfeb34639574cb1ed77b48e8b5b5d9cc36ed4dba5348ae2cb9",
-    "sizeBytes": 46354072
+    "sha256": "fb83a32dfe446717b33f53b31df3b66910ada4deede99e5bc7acc9e89d868396",
+    "sizeBytes": 46354306
   },
   "windows": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v2.0.0/Lumix-Windows-Setup.exe",
