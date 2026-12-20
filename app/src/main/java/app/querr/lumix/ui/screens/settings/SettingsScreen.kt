@@ -8,6 +8,14 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -154,61 +162,75 @@ fun SettingsScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        when (activeSection) {
-            null -> AndroidSettingsBentoRoot(
-                settings = settings,
-                onNavigateBack = onNavigateBack,
-                onOpenAppearance = onOpenThemes,
-                onOpenSection = { activeSection = it },
-            )
-            AndroidSettingsSection.ROUTING -> AndroidRoutingSubScreen(
-                settings = settings,
-                onBack = { activeSection = null },
-                onSelectRoutingMode = viewModel::setRoutingMode,
-                onOpenSplitTunneling = onOpenSplitTunneling,
-            )
-            AndroidSettingsSection.CORE -> AndroidCoreSubScreen(
-                settings = settings,
-                toastState = toastState,
-                onBack = { activeSection = null },
-                viewModel = viewModel,
-            )
-            AndroidSettingsSection.PING -> AndroidPingSubScreen(
-                settings = settings,
-                onBack = { activeSection = null },
-                viewModel = viewModel,
-            )
-            AndroidSettingsSection.SUBSCRIPTIONS -> AndroidSubscriptionsSubScreen(
-                settings = settings,
-                hwid = deviceIdentity?.hwid ?: "—",
-                toastState = toastState,
-                onBack = { activeSection = null },
-                viewModel = viewModel,
-            )
-            AndroidSettingsSection.LANGUAGE -> AndroidLanguageSubScreen(
-                current = settings.appLanguage,
-                onBack = { activeSection = null },
-                onSelect = viewModel::setAppLanguage,
-            )
-            AndroidSettingsSection.SYSTEM -> AndroidSystemSubScreen(
-                settings = settings,
-                toastState = toastState,
-                onBack = { activeSection = null },
-                viewModel = viewModel,
-            )
-            AndroidSettingsSection.DIAGNOSTICS -> AndroidDiagnosticsSubScreen(
-                settings = settings,
-                onBack = { activeSection = null },
-                viewModel = viewModel,
-            )
-            AndroidSettingsSection.ABOUT -> AndroidAboutSubScreen(
-                language = settings.appLanguage,
-                updateState = updateState,
-                toastState = toastState,
-                onBack = { activeSection = null },
-                onCheckUpdates = viewModel::checkForAppUpdates,
-                onReplayOnboarding = viewModel::replayOnboarding,
-            )
+        AnimatedContent(
+            targetState = activeSection,
+            transitionSpec = {
+                (fadeIn(tween(220)) + scaleIn(
+                    initialScale = 0.97f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                )) togetherWith fadeOut(tween(150))
+            },
+            label = "settingsSectionTransition",
+        ) { section ->
+            when (section) {
+                null -> AndroidSettingsBentoRoot(
+                    settings = settings,
+                    onNavigateBack = onNavigateBack,
+                    onOpenAppearance = onOpenThemes,
+                    onOpenSection = { activeSection = it },
+                )
+                AndroidSettingsSection.ROUTING -> AndroidRoutingSubScreen(
+                    settings = settings,
+                    onBack = { activeSection = null },
+                    onSelectRoutingMode = viewModel::setRoutingMode,
+                    onOpenSplitTunneling = onOpenSplitTunneling,
+                )
+                AndroidSettingsSection.CORE -> AndroidCoreSubScreen(
+                    settings = settings,
+                    toastState = toastState,
+                    onBack = { activeSection = null },
+                    viewModel = viewModel,
+                )
+                AndroidSettingsSection.PING -> AndroidPingSubScreen(
+                    settings = settings,
+                    onBack = { activeSection = null },
+                    viewModel = viewModel,
+                )
+                AndroidSettingsSection.SUBSCRIPTIONS -> AndroidSubscriptionsSubScreen(
+                    settings = settings,
+                    hwid = deviceIdentity?.hwid ?: "—",
+                    toastState = toastState,
+                    onBack = { activeSection = null },
+                    viewModel = viewModel,
+                )
+                AndroidSettingsSection.LANGUAGE -> AndroidLanguageSubScreen(
+                    current = settings.appLanguage,
+                    onBack = { activeSection = null },
+                    onSelect = viewModel::setAppLanguage,
+                )
+                AndroidSettingsSection.SYSTEM -> AndroidSystemSubScreen(
+                    settings = settings,
+                    toastState = toastState,
+                    onBack = { activeSection = null },
+                    viewModel = viewModel,
+                )
+                AndroidSettingsSection.DIAGNOSTICS -> AndroidDiagnosticsSubScreen(
+                    settings = settings,
+                    onBack = { activeSection = null },
+                    viewModel = viewModel,
+                )
+                AndroidSettingsSection.ABOUT -> AndroidAboutSubScreen(
+                    language = settings.appLanguage,
+                    updateState = updateState,
+                    toastState = toastState,
+                    onBack = { activeSection = null },
+                    onCheckUpdates = viewModel::checkForAppUpdates,
+                    onReplayOnboarding = viewModel::replayOnboarding,
+                )
+            }
         }
 
         LumixFloatingToastHost(toastState = toastState)
