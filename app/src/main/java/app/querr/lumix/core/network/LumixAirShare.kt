@@ -1,11 +1,15 @@
 package app.querr.lumix.core.network
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.util.Base64
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -164,6 +168,30 @@ class AndroidAirShareManager(private val context: Context) {
     private val _isDiscovering = MutableStateFlow(false)
     val isDiscovering: StateFlow<Boolean> = _isDiscovering.asStateFlow()
 
+    private val _statusError = MutableStateFlow<String?>(null)
+    val statusError: StateFlow<String?> = _statusError.asStateFlow()
+
+    private fun log(msg: String) {
+        Log.i("LumixAirShare", "[AirShare] $msg")
+    }
+
+    private fun findPhysicalWifiNetwork(): Network? = runCatching {
+        val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return@runCatching null
+        cm.allNetworks.firstOrNull { net ->
+            val caps = cm.getNetworkCapabilities(net) ?: return@firstOrNull false
+            (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) &&
+                !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        }
+    }.getOrNull()
+
+    private fun isLanInterface(nif: NetworkInterface): Boolean {
+        val name = nif.name.orEmpty().lowercase()
+        if (!nif.isUp || nif.isLoopback || nif.isPointToPoint) return false
+        val excluded = listOf("tun", "utun", "tap", "wg", "p2p", "docker", "br-", "veth", "rmnet", "ccmni", "dummy")
+        return excluded.none { name.startsWith(it) }
+    }
+
     fun dismissIncoming() {
         _incomingPayload.value = null
     }
@@ -199,9 +227,19 @@ class AndroidAirShareManager(private val context: Context) {
         val oneTimeToken = UUID.randomUUID().toString().replace("-", "").take(16)
 
         newScope.launch {
-            val ss = runCatching { ServerSocket(0) }.getOrNull() ?: return@launch
+            val wifiNet = findPhysicalWifiNetwork()
+            val ss = runCatching {
+                ServerSocket().apply {
+                    reuseAddress = true
+                    bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), 0))
+                }
+            }.onFailure { err ->
+                log("listen=err (${err.message ?: err.javaClass.simpleName})")
+                _statusError.value = err.message ?: err.javaClass.simpleName
+            }.getOrNull() ?: return@launch
             serverSocket = ss
             val port = ss.localPort
+            log("listen=0.0.0.0:$port multicastLock=${multicastLock?.isHeld == true} wifiNet=${wifiNet != null}")
 
             // 1. Register mDNS via NsdManager
             runCatching {
@@ -242,6 +280,7 @@ class AndroidAirShareManager(private val context: Context) {
                 runCatching {
                     DatagramSocket().use { ds ->
                         ds.broadcast = true
+                        runCatching { wifiNet?.bindSocket(ds) }
                         while (isActive && !ss.isClosed) {
                             val targets = buildSet {
                                 add(InetAddress.getByName("255.255.255.255"))
@@ -249,7 +288,7 @@ class AndroidAirShareManager(private val context: Context) {
                                     val ifaces = NetworkInterface.getNetworkInterfaces()
                                     while (ifaces != null && ifaces.hasMoreElements()) {
                                         val nif = ifaces.nextElement()
-                                        if (!nif.isUp || nif.isLoopback || nif.isPointToPoint) continue
+                                        if (!isLanInterface(nif)) continue
                                         nif.interfaceAddresses.forEach { ia ->
                                             ia.broadcast?.let { add(it) }
                                         }
@@ -354,12 +393,15 @@ class AndroidAirShareManager(private val context: Context) {
         // 2. UDP broadcast listener fallback on port 45454
         newScope.launch {
             runCatching {
+                val wifiNet = findPhysicalWifiNetwork()
                 val ds = DatagramSocket(null).apply {
                     reuseAddress = true
-                    bind(InetSocketAddress(UDP_DISCOVERY_PORT))
+                    bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), UDP_DISCOVERY_PORT))
                     soTimeout = 1_500
                 }
+                runCatching { wifiNet?.bindSocket(ds) }
                 udpListenSocket = ds
+                log("discover=udp:0.0.0.0:$UDP_DISCOVERY_PORT multicastLock=${multicastLock?.isHeld == true} wifiNet=${wifiNet != null}")
                 val buf = ByteArray(2048)
                 while (isActive && !ds.isClosed) {
                     val pkt = DatagramPacket(buf, buf.size)
@@ -398,8 +440,11 @@ class AndroidAirShareManager(private val context: Context) {
         withContext(Dispatchers.IO) {
             runCatching {
                 val kp = AirShareCrypto.generateEphemeralKeyPair()
+                val wifiNet = findPhysicalWifiNetwork()
                 Socket().use { s ->
+                    runCatching { wifiNet?.bindSocket(s) }
                     s.connect(InetSocketAddress(peer.host, peer.port), 5_000)
+                    log("connect=${peer.host}:${peer.port} ok")
                     s.soTimeout = 10_000
                     val writer = BufferedWriter(OutputStreamWriter(s.getOutputStream(), Charsets.UTF_8))
                     val reader = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8))

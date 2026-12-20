@@ -106,8 +106,10 @@ import app.querr.lumix.ui.components.LumixFloatingToastHost
 import app.querr.lumix.ui.components.LumixToastState
 import app.querr.lumix.ui.components.SegmentedPillControl
 import app.querr.lumix.ui.components.TactileCard
+import app.querr.lumix.ui.components.TactileIconBadge
 import app.querr.lumix.ui.components.TactilePillShape
 import app.querr.lumix.ui.components.TactilePressable
+import app.querr.lumix.ui.components.TileWatermarkKind
 import app.querr.lumix.ui.components.rememberLumixToastState
 import app.querr.lumix.ui.theme.LumixTheme
 import app.querr.lumix.ui.theme.LumixUiStrings
@@ -243,7 +245,7 @@ private fun AndroidSettingsBentoRoot(
 
     val routingSubtitle = when (settings.routingMode) {
         RoutingMode.ALL_TRAFFIC -> "Весь трафик"
-        RoutingMode.BYPASS_RU_AND_LAN -> "РФ"
+        RoutingMode.BYPASS_RU_AND_LAN -> "Обход РФ"
         RoutingMode.PER_APP -> "Приложения"
     }
     val pingSubtitle = "${settings.pingType.label} · ${settings.pingTimeoutSeconds} с"
@@ -303,27 +305,30 @@ private fun AndroidSettingsBentoRoot(
                         title = s.secRouting,
                         subtitle = routingSubtitle,
                         icon = Icons.Rounded.AltRoute,
-                        decoration = BentoDecoration.SQUIRCLE,
+                        watermark = TileWatermarkKind.COOKIE_4,
                         onClick = { onOpenSection(AndroidSettingsSection.ROUTING) },
-                        modifier = Modifier.fillMaxWidth().height(92.dp),
+                        modifier = Modifier.fillMaxWidth().height(98.dp),
                     )
                     AndroidBentoCompactTile(
                         title = s.secCore,
                         subtitle = "sing-box · VPN",
                         icon = Icons.Rounded.Memory,
-                        decoration = BentoDecoration.CIRCLES,
+                        watermark = TileWatermarkKind.COOKIE_9,
                         onClick = { onOpenSection(AndroidSettingsSection.CORE) },
-                        modifier = Modifier.fillMaxWidth().height(92.dp),
+                        modifier = Modifier.fillMaxWidth().height(98.dp),
                     )
                 }
 
                 BentoTile(
                     onClick = onOpenAppearance,
-                    modifier = Modifier.weight(1f).height(194.dp),
+                    modifier = Modifier.weight(1f).height(206.dp),
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                    decoration = BentoDecoration.STAR,
+                    watermark = TileWatermarkKind.SOFT_STAR_5,
                     decorationColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    isAccentSurface = true,
+                    phaseKey = "android_settings_appearance",
+                    watermarkSize = 114.dp,
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
@@ -334,11 +339,12 @@ private fun AndroidSettingsBentoRoot(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Palette,
-                                contentDescription = null,
+                            TactileIconBadge(
+                                icon = Icons.Rounded.Palette,
+                                size = 36.dp,
+                                iconSize = 19.dp,
+                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(24.dp),
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
@@ -376,15 +382,17 @@ private fun AndroidSettingsBentoRoot(
                     title = s.secPing,
                     subtitle = pingSubtitle,
                     icon = Icons.Rounded.Speed,
+                    watermark = TileWatermarkKind.SOFT_BURST,
                     onClick = { onOpenSection(AndroidSettingsSection.PING) },
-                    modifier = Modifier.weight(1f).height(96.dp),
+                    modifier = Modifier.weight(1f).height(100.dp),
                 )
                 AndroidBentoCompactTile(
                     title = s.secSubscriptions,
                     subtitle = subSubtitle,
                     icon = Icons.Rounded.RssFeed,
+                    watermark = TileWatermarkKind.CLOVER_4,
                     onClick = { onOpenSection(AndroidSettingsSection.SUBSCRIPTIONS) },
-                    modifier = Modifier.weight(1f).height(96.dp),
+                    modifier = Modifier.weight(1f).height(100.dp),
                 )
             }
 
@@ -397,15 +405,17 @@ private fun AndroidSettingsBentoRoot(
                     title = s.secLanguage,
                     subtitle = settings.appLanguage.nativeName,
                     icon = Icons.Rounded.Language,
+                    watermark = TileWatermarkKind.COOKIE_6,
                     onClick = { onOpenSection(AndroidSettingsSection.LANGUAGE) },
-                    modifier = Modifier.weight(1f).height(96.dp),
+                    modifier = Modifier.weight(1f).height(100.dp),
                 )
                 AndroidBentoCompactTile(
                     title = s.secSystem,
                     subtitle = systemSubtitle,
                     icon = Icons.Rounded.Tune,
+                    watermark = TileWatermarkKind.SUNNY,
                     onClick = { onOpenSection(AndroidSettingsSection.SYSTEM) },
-                    modifier = Modifier.weight(1f).height(96.dp),
+                    modifier = Modifier.weight(1f).height(100.dp),
                 )
             }
 
@@ -418,16 +428,17 @@ private fun AndroidSettingsBentoRoot(
                     title = s.secDiagnostics,
                     subtitle = diagSubtitle,
                     icon = Icons.Rounded.BugReport,
+                    watermark = TileWatermarkKind.PUFFY_DIAMOND,
                     onClick = { onOpenSection(AndroidSettingsSection.DIAGNOSTICS) },
-                    modifier = Modifier.weight(1f).height(96.dp),
+                    modifier = Modifier.weight(1f).height(100.dp),
                 )
                 AndroidBentoCompactTile(
                     title = s.secAbout,
                     subtitle = "v${BuildConfig.VERSION_NAME}",
                     icon = Icons.Rounded.Shield,
-                    decoration = BentoDecoration.STAR,
+                    watermark = TileWatermarkKind.COOKIE_12,
                     onClick = { onOpenSection(AndroidSettingsSection.ABOUT) },
-                    modifier = Modifier.weight(1f).height(96.dp),
+                    modifier = Modifier.weight(1f).height(100.dp),
                 )
             }
         }
@@ -441,24 +452,29 @@ private fun AndroidBentoCompactTile(
     icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    decoration: BentoDecoration = BentoDecoration.NONE,
+    watermark: TileWatermarkKind = TileWatermarkKind.NONE,
 ) {
     BentoTile(
         onClick = onClick,
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        decoration = decoration,
+        watermark = watermark,
         decorationColor = MaterialTheme.colorScheme.primary,
+        phaseKey = title,
+        watermarkSize = 84.dp,
+        contentPadding = PaddingValues(start = 13.dp, end = 13.dp, top = 12.dp, bottom = 14.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
+            TactileIconBadge(
+                icon = icon,
+                size = 32.dp,
+                iconSize = 17.dp,
+                cornerRadius = 10.dp,
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp),
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(

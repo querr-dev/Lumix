@@ -97,6 +97,12 @@ fun TactilePressable(
     borderWidth: Dp = 1.dp,
     pressedScale: Float = 0.955f,
     hapticType: HapticFeedbackType = HapticFeedbackType.TextHandleMove,
+    watermark: TileWatermarkKind = TileWatermarkKind.NONE,
+    watermarkColor: Color = MaterialTheme.colorScheme.onSurface,
+    isAccentSurface: Boolean = false,
+    isActive: Boolean = false,
+    phaseKey: Any? = null,
+    watermarkSize: Dp = 84.dp,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -117,17 +123,18 @@ fun TactilePressable(
         label = "tactileScale",
     )
 
-    val effectiveBg by animateColorAsState(
-        targetValue = if (isPressed && enabled) {
-            lerp(containerColor, MaterialTheme.colorScheme.onSurface, 0.06f)
-        } else {
-            containerColor
-        },
-        animationSpec = tween(120),
-        label = "tactileBg",
+    val depthBrush = rememberTactileSurfaceBrush(
+        containerColor = containerColor,
+        isFocused = isFocused && enabled,
+        isPressed = isPressed && enabled,
+        enabled = enabled,
     )
-
-    val effectiveBorder = if (isFocused) MaterialTheme.colorScheme.primary else borderColor
+    val rimBrush = rememberTactileBevelBrush(
+        baseBorder = borderColor,
+        isFocused = isFocused && enabled,
+        accent = MaterialTheme.colorScheme.primary,
+        isAccentSurface = isAccentSurface || isActive,
+    )
     val effectiveBorderWidth = if (isFocused) 2.dp else borderWidth
 
     Box(
@@ -137,8 +144,8 @@ fun TactilePressable(
                 scaleY = scale
             }
             .clip(shape)
-            .background(effectiveBg)
-            .border(BorderStroke(effectiveBorderWidth, effectiveBorder), shape)
+            .background(depthBrush)
+            .border(BorderStroke(effectiveBorderWidth, rimBrush), shape)
             .focusable(enabled = enabled, interactionSource = interactionSource)
             .clickable(
                 enabled = enabled,
@@ -149,15 +156,26 @@ fun TactilePressable(
                     haptics.performHapticFeedback(hapticType)
                 }
                 onClick()
-            }
-            .padding(contentPadding),
-        content = content,
-    )
+            },
+    ) {
+        if (watermark != TileWatermarkKind.NONE) {
+            TileWatermarkShape(
+                kind = watermark,
+                color = watermarkColor,
+                isAccent = isAccentSurface,
+                isFocused = isFocused && enabled,
+                isPressed = isPressed && enabled,
+                isActive = isActive,
+                phaseKey = phaseKey,
+                watermarkSize = watermarkSize,
+            )
+        }
+        Box(modifier = Modifier.padding(contentPadding), content = content)
+    }
 }
 
 /**
- * Solid Tactile Squircle Card (NO glass/blur) with 1px border, subtle top depth gradient,
- * and optional spring press physics when [onClick] is provided.
+ * Solid Tactile Squircle Card (NO glass/blur) with 1px iOS bevel rim & directional gradient.
  */
 @Composable
 fun TactileCard(
@@ -167,12 +185,15 @@ fun TactileCard(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     borderColor: Color = LumixTheme.extendedColors.border,
     borderWidth: Dp = 1.dp,
+    watermark: TileWatermarkKind = TileWatermarkKind.NONE,
+    watermarkColor: Color = MaterialTheme.colorScheme.onSurface,
+    isAccentSurface: Boolean = false,
+    isActive: Boolean = false,
+    phaseKey: Any? = null,
+    watermarkSize: Dp = 84.dp,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val topSheen = lerp(containerColor, Color.White, 0.04f)
-    val depthBrush = Brush.verticalGradient(listOf(topSheen, containerColor))
-
     if (onClick != null) {
         TactilePressable(
             onClick = onClick,
@@ -181,18 +202,39 @@ fun TactileCard(
             containerColor = containerColor,
             borderColor = borderColor,
             borderWidth = borderWidth,
+            watermark = watermark,
+            watermarkColor = watermarkColor,
+            isAccentSurface = isAccentSurface,
+            isActive = isActive,
+            phaseKey = phaseKey,
+            watermarkSize = watermarkSize,
             contentPadding = contentPadding,
             content = content,
         )
     } else {
+        val depthBrush = rememberTactileSurfaceBrush(containerColor = containerColor)
+        val rimBrush = rememberTactileBevelBrush(
+            baseBorder = borderColor,
+            isAccentSurface = isAccentSurface || isActive,
+        )
         Box(
             modifier = modifier
                 .clip(shape)
                 .background(depthBrush)
-                .border(BorderStroke(borderWidth, borderColor), shape)
-                .padding(contentPadding),
-            content = content,
-        )
+                .border(BorderStroke(borderWidth, rimBrush), shape),
+        ) {
+            if (watermark != TileWatermarkKind.NONE) {
+                TileWatermarkShape(
+                    kind = watermark,
+                    color = watermarkColor,
+                    isAccent = isAccentSurface,
+                    isActive = isActive,
+                    phaseKey = phaseKey,
+                    watermarkSize = watermarkSize,
+                )
+            }
+            Box(modifier = Modifier.padding(contentPadding), content = content)
+        }
     }
 }
 
@@ -497,90 +539,52 @@ fun BentoTile(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     borderColor: Color = LumixTheme.extendedColors.border,
     decoration: BentoDecoration = BentoDecoration.NONE,
+    watermark: TileWatermarkKind? = null,
     decorationColor: Color = MaterialTheme.colorScheme.primary,
-    contentPadding: PaddingValues = PaddingValues(16.dp),
+    isAccentSurface: Boolean = false,
+    isActive: Boolean = false,
+    phaseKey: Any? = null,
+    watermarkSize: Dp = 84.dp,
+    contentPadding: PaddingValues = PaddingValues(14.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val body: @Composable BoxScope.() -> Unit = {
-        if (decoration != BentoDecoration.NONE) {
-            Canvas(
-                modifier = Modifier
-                    .matchParentSize()
-                    .clip(TactileSquircleShape),
-            ) {
-                val tint = decorationColor.copy(alpha = 0.08f)
-                when (decoration) {
-                    BentoDecoration.STAR -> {
-                        val cx = size.width * 0.85f
-                        val cy = size.height * 0.22f
-                        val outerR = size.minDimension * 0.36f
-                        val innerR = outerR * 0.48f
-                        val path = Path()
-                        for (i in 0 until 8) {
-                            val angle = (i * PI / 4.0) - PI / 2.0
-                            val r = if (i % 2 == 0) outerR else innerR
-                            val x = cx + (cos(angle) * r).toFloat()
-                            val y = cy + (sin(angle) * r).toFloat()
-                            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                        }
-                        path.close()
-                        drawPath(path, color = tint)
-                    }
-                    BentoDecoration.SQUIRCLE -> {
-                        val s = size.minDimension * 0.52f
-                        rotate(degrees = 18f, pivot = Offset(size.width * 0.86f, size.height * 0.82f)) {
-                            drawRoundRect(
-                                color = tint,
-                                topLeft = Offset(size.width * 0.86f - s / 2f, size.height * 0.82f - s / 2f),
-                                size = Size(s, s),
-                                cornerRadius = CornerRadius(s * 0.30f, s * 0.30f),
-                            )
-                        }
-                    }
-                    BentoDecoration.CIRCLES -> {
-                        drawCircle(
-                            color = tint,
-                            radius = size.minDimension * 0.34f,
-                            center = Offset(size.width * 0.88f, size.height * 0.84f),
-                        )
-                        drawCircle(
-                            color = tint.copy(alpha = 0.05f),
-                            radius = size.minDimension * 0.20f,
-                            center = Offset(size.width * 0.72f, size.height * 0.24f),
-                        )
-                    }
-                    BentoDecoration.NONE -> Unit
-                }
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPadding),
-            content = content,
-        )
+    val resolvedKind = watermark ?: when (decoration) {
+        BentoDecoration.STAR -> TileWatermarkKind.SOFT_STAR_5
+        BentoDecoration.SQUIRCLE -> TileWatermarkKind.SQUIRCLE_TILTED
+        BentoDecoration.CIRCLES -> TileWatermarkKind.COOKIE_9
+        BentoDecoration.NONE -> TileWatermarkKind.NONE
     }
 
     if (onClick != null) {
         TactilePressable(
             onClick = onClick,
             modifier = modifier,
-            shape = TactileSquircleShape,
+            shape = TactileLargeSquircleShape,
             containerColor = containerColor,
             borderColor = borderColor,
-            contentPadding = PaddingValues(0.dp),
-            content = body,
+            watermark = resolvedKind,
+            watermarkColor = decorationColor,
+            isAccentSurface = isAccentSurface,
+            isActive = isActive,
+            phaseKey = phaseKey,
+            watermarkSize = watermarkSize,
+            contentPadding = contentPadding,
+            content = content,
         )
     } else {
-        Surface(
+        TactileCard(
             modifier = modifier,
-            shape = TactileSquircleShape,
-            color = containerColor,
-            border = BorderStroke(1.dp, borderColor),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-        ) {
-            Box(modifier = Modifier.fillMaxSize(), content = body)
-        }
+            shape = TactileLargeSquircleShape,
+            containerColor = containerColor,
+            borderColor = borderColor,
+            watermark = resolvedKind,
+            watermarkColor = decorationColor,
+            isAccentSurface = isAccentSurface,
+            isActive = isActive,
+            phaseKey = phaseKey,
+            watermarkSize = watermarkSize,
+            contentPadding = contentPadding,
+            content = content,
+        )
     }
 }

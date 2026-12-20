@@ -150,20 +150,59 @@ class DesktopAirShareManager {
     private val _incoming = MutableStateFlow<DesktopAirSharePayload?>(null)
     val incoming: StateFlow<DesktopAirSharePayload?> = _incoming.asStateFlow()
 
+    private val _statusError = MutableStateFlow<String?>(null)
+    val statusError: StateFlow<String?> = _statusError.asStateFlow()
+
+    private fun log(msg: String) {
+        println("[AirShare] $msg")
+    }
+
+    private fun isLanInterface(nif: NetworkInterface): Boolean {
+        val name = nif.name.orEmpty().lowercase()
+        if (!nif.isUp || nif.isLoopback || nif.isPointToPoint) return false
+        val excluded = listOf("tun", "utun", "tap", "wg", "p2p", "docker", "br-", "veth", "virbr", "vmnet", "awdl", "llw")
+        return excluded.none { name.startsWith(it) }
+    }
+
+    private fun collectBroadcastTargets(): Set<InetAddress> = buildSet {
+        runCatching { add(InetAddress.getByName("255.255.255.255")) }
+        runCatching {
+            val ifaces = NetworkInterface.getNetworkInterfaces()
+            while (ifaces != null && ifaces.hasMoreElements()) {
+                val nif = ifaces.nextElement()
+                if (!isLanInterface(nif)) continue
+                nif.interfaceAddresses.forEach { ia ->
+                    ia.broadcast?.let { add(it) }
+                }
+            }
+        }
+    }
+
     fun dismissIncoming() {
         _incoming.value = null
     }
 
     fun startReceiver() {
         stopAll()
+        _statusError.value = null
         val s = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope = s
         val token = UUID.randomUUID().toString().replace("-", "").take(16)
 
         s.launch {
-            val ss = runCatching { ServerSocket(0) }.getOrNull() ?: return@launch
+            val ss = runCatching {
+                ServerSocket().apply {
+                    reuseAddress = true
+                    bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), 0))
+                }
+            }.onFailure { err ->
+                val msg = "listen=err (${err.message ?: err.javaClass.simpleName})"
+                log(msg)
+                _statusError.value = err.message ?: err.javaClass.simpleName
+            }.getOrNull() ?: return@launch
             serverSocket = ss
             val port = ss.localPort
+            log("listen=0.0.0.0:$port advertise=udp:$UDP_DISCOVERY_PORT")
 
             // UDP broadcast announcements every 1.5s across all active LAN subnet broadcasts + 255.255.255.255
             launch {
@@ -180,19 +219,7 @@ class DesktopAirShareManager {
                     DatagramSocket().use { ds ->
                         ds.broadcast = true
                         while (isActive && !ss.isClosed) {
-                            val targets = buildSet {
-                                add(InetAddress.getByName("255.255.255.255"))
-                                runCatching {
-                                    val ifaces = NetworkInterface.getNetworkInterfaces()
-                                    while (ifaces != null && ifaces.hasMoreElements()) {
-                                        val nif = ifaces.nextElement()
-                                        if (!nif.isUp || nif.isLoopback || nif.isPointToPoint) continue
-                                        nif.interfaceAddresses.forEach { ia ->
-                                            ia.broadcast?.let { add(it) }
-                                        }
-                                    }
-                                }
-                            }
+                            val targets = collectBroadcastTargets()
                             targets.forEach { addr ->
                                 runCatching { ds.send(DatagramPacket(data, data.size, addr, UDP_DISCOVERY_PORT)) }
                             }
@@ -247,10 +274,11 @@ class DesktopAirShareManager {
             runCatching {
                 val ds = DatagramSocket(null).apply {
                     reuseAddress = true
-                    bind(InetSocketAddress(UDP_DISCOVERY_PORT))
+                    bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), UDP_DISCOVERY_PORT))
                     soTimeout = 1_500
                 }
                 udpSocket = ds
+                log("discover=udp:0.0.0.0:$UDP_DISCOVERY_PORT")
                 val buf = ByteArray(2048)
                 while (isActive && !ds.isClosed) {
                     val pkt = DatagramPacket(buf, buf.size)
