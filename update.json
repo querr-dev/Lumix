@@ -3,7 +3,7 @@
   "minSupportedVersion": "1.0.0",
   "publishedAt": "2026-12-23T10:53:06Z",
   "releasePageUrl": "https://github.com/querr-dev/Lumix/releases/tag/v2.1.0",
-  "changelog": "## Что нового в Lumix 2.1.0\n\n### Общий интерфейс и темы\n- Обновлена фирменная палитра **Lumix Dark / Light / Void Black** под цвета иконки приложения (`#14111C` / `#BCB3DB`).\n- Упрощены формулировки в настройках, онбординге и Android TV — технические термины заменены на понятные названия без удаления функций.\n- Стиль главного экрана **«Кнопка по центру»** установлен по умолчанию и поднят первым в списке; скорость подключения отображается под таймером. Предыдущая «Классическая панель» переименована в **«Слева»**.\n- Добавлен переключатель **«Кнопки в стиле Apple»** в `Настройки → Оформление` (включён по умолчанию).\n- Обновлена кнопка включения: в обычной теме — двойная орбитальная дуга при подключении и вращающийся ореол `COOKIE_12`; в теме **Monet / Динамическая** — плавный переход самой кнопки в 12-лепестковый цветок.\n- Убран жёлтый цвет при подключении — индикаторы, полоса состояния и кнопки окрашиваются в цвет текущей темы.\n- Выровнены фигуры Material 3 Expressive на Android и Desktop (включая «Автовыбор» и карточку подписки в разделе «Серверы»).\n\n### Поддержка\n- Добавлена кнопка **«Поддержка Lumix (бот)»** (`@lumix_support_bot`) в разделах «Диагностика» и «О Lumix».\n- Добавлен код Cloudflare Worker (`cloudflare/lumix-support-worker/worker.js`) для ретрансляции обращений поддержки.\n\n### Android TV\n- Исправлен ложный статус «YouTube недоступен» в тесте скорости: проверка YouTube выполняется до замера загрузки, добавлены стандартный `User-Agent`, отдельные таймауты и резервные адреса (`www.youtube.com/generate_204`, `i.ytimg.com/generate_204`, `m.youtube.com/generate_204`, `HEAD www.youtube.com/favicon.ico`).\n\n---\n\n## Downloads\n- **Android:** `Lumix-2.1.0-release.apk` (`versionCode 13`)\n- **Android TV:** `LumixTV-2.1.0-release.apk` (`versionCode 13`)\n- **macOS (x64):** `Lumix-macOS-x64.dmg`\n- **Windows / Linux:** собираются автоматически и загружаются в этот релиз",
+  "changelog": "## Что нового в Lumix 2.1.0\r\n\r\n### Общий интерфейс и темы\r\n- Обновлена фирменная палитра **Lumix Dark / Light / Void Black** под цвета иконки приложения (`#14111C` / `#BCB3DB`).\r\n- Упрощены формулировки в настройках, онбординге и Android TV — технические термины заменены на понятные названия без удаления функций.\r\n- Стиль главного экрана **«Кнопка по центру»** установлен по умолчанию и поднят первым в списке; скорость подключения отображается под таймером. Предыдущая «Классическая панель» переименована в **«Слева»**.\r\n- Добавлен переключатель **«Кнопки в стиле Apple»** в `Настройки → Оформление` (включён по умолчанию).\r\n- Обновлена кнопка включения: в обычной теме — двойная орбитальная дуга при подключении и вращающийся ореол `COOKIE_12`; в теме **Monet / Динамическая** — плавный переход самой кнопки в 12-лепестковый цветок.\r\n- Убран жёлтый цвет при подключении — индикаторы, полоса состояния и кнопки окрашиваются в цвет текущей темы.\r\n- Выровнены фигуры Material 3 Expressive на Android и Desktop (включая «Автовыбор» и карточку подписки в разделе «Серверы»).\r\n\r\n### Поддержка\r\n- Добавлена кнопка **«Поддержка Lumix (бот)»** (`@lumix_support_bot`) в разделах «Диагностика» и «О Lumix».\r\n- Добавлен код Cloudflare Worker (`cloudflare/lumix-support-worker/worker.js`) для ретрансляции обращений поддержки.\r\n\r\n### Android TV\r\n- Исправлен ложный статус «YouTube недоступен» в тесте скорости: проверка YouTube выполняется до замера загрузки, добавлены стандартный `User-Agent`, отдельные таймауты и резервные адреса (`www.youtube.com/generate_204`, `i.ytimg.com/generate_204`, `m.youtube.com/generate_204`, `HEAD www.youtube.com/favicon.ico`).\r\n\r\n---\r\n\r\n## Downloads\r\n- **Android:** `Lumix-2.1.0-release.apk` (`versionCode 13`)\r\n- **Android TV:** `LumixTV-2.1.0-release.apk` (`versionCode 13`)\r\n- **macOS (x64):** `Lumix-macOS-x64.dmg`\r\n- **Windows / Linux:** `Lumix-Windows-Setup.exe` `Lumix-Linux-x64.tar.gz`",
   "android": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.0/Lumix-2.1.0-release.apk",
     "sha256": "948b38d6282024c0667429a50d6c6cca9ecf6327113d1ef2e449c15184ac2f0f",
@@ -15,9 +15,9 @@
     "sizeBytes": 46369178
   },
   "windows": {
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.0.0/Lumix-Windows-Setup.exe",
-    "sha256": "c349a1fe8392151fa19766c802c1667670d848bd6c9d543ea00b5a5382a38d56",
-    "sizeBytes": 136486424
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.0/Lumix-Windows-Setup.exe",
+    "sha256": "514d8a5d88ecabd534274bc45c5d77a92d79477f16f572c7dd6c0e119fa312b8",
+    "sizeBytes": 136898969
   },
   "macos": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.0/Lumix-macOS-x64.dmg",
@@ -25,8 +25,8 @@
     "sizeBytes": 160667535
   },
   "linux": {
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.0.0/Lumix-Linux-x64.tar.gz",
-    "sha256": "5931b6dceb8d5e45134b934120397b0022efdbc9e8740cff144b06497bfa93ff",
-    "sizeBytes": 151649970
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.0/Lumix-Linux-x64.tar.gz",
+    "sha256": "728ce834a10123d9951d3f11db5c3757423e61d4c81bf807f691714de3633116",
+    "sizeBytes": 152047130
   }
 }
