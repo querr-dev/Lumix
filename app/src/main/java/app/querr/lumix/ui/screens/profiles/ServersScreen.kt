@@ -113,6 +113,8 @@ import app.querr.lumix.ui.components.TactileCard
 import app.querr.lumix.ui.components.TactilePillShape
 import app.querr.lumix.ui.components.TactilePressable
 import app.querr.lumix.ui.components.TactileSquircleShape
+import app.querr.lumix.ui.components.TileWatermarkKind
+import app.querr.lumix.ui.components.TileWatermarkShape
 
 private sealed interface ServersTab {
     val title: String
@@ -693,7 +695,7 @@ private fun AutoSelectServerRow(
     }
     val borderColor = MaterialTheme.colorScheme.primary
 
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(ServerRowShape)
@@ -705,73 +707,87 @@ private fun AutoSelectServerRow(
                     Modifier
                 },
             )
-            .clickable(enabled = !isPinging, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clickable(enabled = !isPinging, onClick = onClick),
     ) {
-        Box(
+        TileWatermarkShape(
+            kind = TileWatermarkKind.SOFT_STAR_5,
+            color = MaterialTheme.colorScheme.primary,
+            isAccent = isSelected,
+            isActive = isSelected,
+            phaseKey = "auto_select",
+            watermarkSize = 84.dp,
+        )
+
+        Row(
             modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (isPinging && isSelected) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(TactileSquircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isPinging && isSelected) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = "Автовыбор",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = lumixTr("Автовыбор", "Auto-select", "自动选择", "اختيار تلقائي"),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
                 )
-            } else {
+                Text(
+                    text = if (isSelected && activeProfileName != null) {
+                        "${lumixTr("Самый быстрый", "Fastest", "最快", "الأسرع")} · $activeProfileName"
+                    } else {
+                        lumixTr(
+                            "Автоматически выбирать сервер с минимальным пингом",
+                            "Automatically pick the server with the lowest ping",
+                            "自动选择延迟最低的服务器",
+                            "اختيار الخادم الأقل بينغ تلقائياً",
+                        )
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            if (isSelected && activeLatencyMs != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                LatencyBadge(latencyMs = activeLatencyMs)
+            }
+
+            if (isSelected) {
+                Spacer(modifier = Modifier.width(6.dp))
                 Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
-                    contentDescription = "Автовыбор",
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = "Выбрано",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp),
                 )
             }
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = lumixTr("Автовыбор", "Auto-select", "自动选择", "اختيار تلقائي"),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-            )
-            Text(
-                text = if (isSelected && activeProfileName != null) {
-                    "${lumixTr("Самый быстрый", "Fastest", "最快", "الأسرع")} · $activeProfileName"
-                } else {
-                    lumixTr(
-                        "Автоматически выбирать сервер с минимальным пингом",
-                        "Automatically pick the server with the lowest ping",
-                        "自动选择延迟最低的服务器",
-                        "اختيار الخادم الأقل بينغ تلقائياً",
-                    )
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        if (isSelected && activeLatencyMs != null) {
-            Spacer(modifier = Modifier.width(8.dp))
-            LatencyBadge(latencyMs = activeLatencyMs)
-        }
-
-        if (isSelected) {
-            Spacer(modifier = Modifier.width(6.dp))
-            Icon(
-                imageVector = Icons.Rounded.CheckCircle,
-                contentDescription = "Выбрано",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
-            )
         }
     }
 }

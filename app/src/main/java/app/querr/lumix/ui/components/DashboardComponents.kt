@@ -313,13 +313,25 @@ fun LumixConnectionHero(
         contentColor = cardContentColor,
         tonalElevation = 0.dp,
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(cardBrush)
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .background(cardBrush),
         ) {
+            TileWatermarkShape(
+                kind = TileWatermarkKind.COOKIE_12,
+                color = if (isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                isAccent = isConnected,
+                isActive = isConnected,
+                phaseKey = "hero_connect",
+                watermarkSize = 96.dp,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
             if (isMonetActive) {
                 // Monet Expressive Morphing Toggle Button
                 Box(
@@ -469,7 +481,7 @@ fun LumixConnectionHero(
                                 if (isConnected) {
                                     MaterialTheme.colorScheme.primary
                                 } else if (isBusy) {
-                                    LumixTheme.extendedColors.connecting
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
                                 } else {
                                     cardContentColor.copy(alpha = 0.22f)
                                 },
@@ -501,6 +513,7 @@ fun LumixConnectionHero(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
             }
         }
     }
@@ -693,6 +706,10 @@ fun SelectedServerCard(
         shape = TactileLargeSquircleShape,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         borderColor = LumixTheme.extendedColors.border,
+        watermark = TileWatermarkKind.CLOVER_4,
+        watermarkColor = MaterialTheme.colorScheme.primary,
+        phaseKey = "selected_server",
+        watermarkSize = 78.dp,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 15.dp),
     ) {
         Row(
@@ -942,12 +959,19 @@ fun SubscriptionSummaryCard(
         shape = RoundedCornerShape(cardCorner),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            TileWatermarkShape(
+                kind = TileWatermarkKind.PUFFY,
+                color = MaterialTheme.colorScheme.primary,
+                phaseKey = "sub_summary_${subscription.id}",
+                watermarkSize = 90.dp,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1094,6 +1118,7 @@ fun SubscriptionSummaryCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
+            }
             }
         }
     }

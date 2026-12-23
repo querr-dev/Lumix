@@ -838,8 +838,8 @@ private fun StepUsefulFeatures(
         )
         Spacer(modifier = Modifier.height(4.dp))
         OnboardingSwitchRow("Автозапуск при загрузке", "Запускать VPN после перезагрузки устройства", autoBoot, onAutoBootChange)
-        OnboardingSwitchRow("Подключаться при открытии", "Автоматически поднимать туннель при старте Lumix", connectOnOpen, onConnectOnOpenChange)
-        OnboardingSwitchRow("Kill Switch", "Блокировать трафик при внезапном разрыве туннеля", killSwitch, onKillSwitchChange)
+        OnboardingSwitchRow("Подключаться при открытии", "Автоматически включать VPN при запуске Lumix", connectOnOpen, onConnectOnOpenChange)
+        OnboardingSwitchRow("Блокировка без VPN", "Останавливать интернет при внезапном обрыве VPN", killSwitch, onKillSwitchChange)
         OnboardingSwitchRow("Виброотклик", "Тактильные щелчки кнопок, тумблеров и подключения", haptics, onHapticsChange)
 
         TactilePressable(
@@ -853,7 +853,7 @@ private fun StepUsefulFeatures(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Постоянный VPN (Always-on)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Постоянный VPN", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text("Открыть системные настройки VPN Android", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Icon(Icons.Rounded.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)

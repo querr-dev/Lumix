@@ -34,8 +34,9 @@ data class ActiveThemeSnapshot(
     val effectiveWallpaperPath: String? = null,
     val effectiveWallpaperAlpha: Float = 0.22f,
     val useMonet: Boolean = false,
-    val homeLayoutStyle: HomeLayoutStyle = HomeLayoutStyle.CLASSIC,
+    val homeLayoutStyle: HomeLayoutStyle = HomeLayoutStyle.CENTER_BUTTON,
     val hapticsEnabled: Boolean = true,
+    val appleTactileUi: Boolean = true,
     val appLanguage: AppLanguage = AppLanguage.RU,
     val onboardingCompleted: Boolean = true,
 ) {
@@ -83,6 +84,7 @@ class ThemeManager @Inject constructor(
             useMonet = effectiveActive.isDynamic && ColorSchemeGenerator.isMonetSupported(),
             homeLayoutStyle = settings.homeLayoutStyle,
             hapticsEnabled = settings.hapticsEnabled,
+            appleTactileUi = settings.appleTactileUi,
             appLanguage = settings.appLanguage,
             onboardingCompleted = settings.onboardingCompleted,
         )
@@ -90,6 +92,10 @@ class ThemeManager @Inject constructor(
 
     suspend fun selectHomeLayout(style: HomeLayoutStyle) {
         settingsDataStore.setHomeLayoutStyle(style)
+    }
+
+    suspend fun setAppleTactileUi(enabled: Boolean) {
+        settingsDataStore.setAppleTactileUi(enabled)
     }
 
     suspend fun selectTheme(themeId: String) {

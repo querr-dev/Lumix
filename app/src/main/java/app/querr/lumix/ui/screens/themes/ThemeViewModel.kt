@@ -91,6 +91,12 @@ class ThemeViewModel @Inject constructor(
         }
     }
 
+    fun setAppleTactileUi(enabled: Boolean) {
+        viewModelScope.launch {
+            themeManager.setAppleTactileUi(enabled)
+        }
+    }
+
     fun setUseMonet(enabled: Boolean) {
         viewModelScope.launch {
             themeManager.setUseMonet(enabled)

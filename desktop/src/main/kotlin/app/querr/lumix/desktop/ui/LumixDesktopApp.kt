@@ -3,16 +3,25 @@ package app.querr.lumix.desktop.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,6 +67,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.ScreenshotMonitor
 import androidx.compose.material.icons.rounded.Speed
@@ -115,6 +125,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Density
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sign
+import kotlin.math.sin
 import androidx.compose.ui.unit.dp
 import app.querr.lumix.desktop.core.DesktopAppUpdateState
 import app.querr.lumix.desktop.core.DesktopAvailableUpdate
@@ -185,6 +209,7 @@ fun LumixDesktopApp(
         appLanguage = uiState.settings.appLanguage,
         wallpaperPath = uiState.effectiveWallpaperPath,
         wallpaperAlpha = uiState.effectiveWallpaperAlpha,
+        appleTactileUi = uiState.settings.appleTactileUi,
     ) {
         if (!uiState.settings.onboardingCompleted) {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -309,6 +334,7 @@ fun LumixDesktopApp(
                             onSetWallpaper = viewModel::setGlobalWallpaper,
                             onClearWallpaper = viewModel::clearGlobalWallpaper,
                             onWallpaperAlphaChange = viewModel::setGlobalWallpaperAlpha,
+                            onSetAppleTactileUi = viewModel::setAppleTactileUi,
                         )
                         DesktopSettingsSection.ROUTING -> DesktopRoutingSettingsScreen(
                             uiState = uiState,
@@ -410,6 +436,7 @@ fun LumixDesktopApp(
                         onSetWallpaper = viewModel::setGlobalWallpaper,
                         onClearWallpaper = viewModel::clearGlobalWallpaper,
                         onWallpaperAlphaChange = viewModel::setGlobalWallpaperAlpha,
+                        onSetAppleTactileUi = viewModel::setAppleTactileUi,
                     )
 
                     is DesktopRoute.ThemeEditor -> DesktopThemeEditorScreen(
@@ -679,31 +706,140 @@ private fun MobileDashboardView(
                     Spacer(modifier = Modifier.weight(1f))
 
                     val btnColor = when {
-                        isConnected -> LumixDesktopStyle.extendedColors.connected
+                        isConnected -> MaterialTheme.colorScheme.primary
                         isConnecting -> MaterialTheme.colorScheme.primaryContainer
-                        else -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.surfaceContainerHighest
                     }
-                    TactilePressable(
-                        onClick = onToggleVpn,
-                        shape = CircleShape,
-                        containerColor = btnColor,
-                        borderColor = btnColor,
-                        modifier = Modifier.size(136.dp),
-                    ) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            if (isConnecting) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(44.dp),
-                                    strokeWidth = 3.5.dp,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    val btnTint = when {
+                        isConnected -> MaterialTheme.colorScheme.onPrimary
+                        isConnecting -> MaterialTheme.colorScheme.onPrimaryContainer
+                        else -> MaterialTheme.colorScheme.onSurface
+                    }
+                    val isMonet = LumixDesktopStyle.isMonetActive
+                    val morphAmount by animateFloatAsState(
+                        targetValue = if (isMonet && isConnected) 1f else if (isMonet && isConnecting) 0.48f else 0f,
+                        animationSpec = spring(dampingRatio = 0.68f, stiffness = 220f),
+                        label = "desktopConnectMorph",
+                    )
+                    val haloScale by animateFloatAsState(
+                        targetValue = if (isConnected) 1.0f else if (isConnecting) 0.96f else 0.80f,
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 200f),
+                        label = "desktopConnectHaloScale",
+                    )
+                    val haloAlpha by animateFloatAsState(
+                        targetValue = if (isConnected) 0.22f else if (isConnecting) 0.10f else 0f,
+                        animationSpec = tween(320),
+                        label = "desktopConnectHaloAlpha",
+                    )
+                    val dInf = rememberInfiniteTransition(label = "desktopConnectMotion")
+                    val dSpin by dInf.animateFloat(
+                        initialValue = 0f,
+                        targetValue = if (isConnected || isConnecting) 360f else 0f,
+                        animationSpec = infiniteRepeatable(tween(if (isMonet) 22000 else 18000, easing = LinearEasing), RepeatMode.Restart),
+                        label = "desktopConnectSpin",
+                    )
+                    val dPulse by dInf.animateFloat(
+                        initialValue = if (isConnected) 0.985f else 1f,
+                        targetValue = if (isConnected) 1.035f else 1f,
+                        animationSpec = infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                        label = "desktopConnectPulse",
+                    )
+                    val dOrbit by dInf.animateFloat(
+                        initialValue = 0f,
+                        targetValue = 360f,
+                        animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Restart),
+                        label = "desktopConnectOrbit",
+                    )
+                    val dCookiePath = { cx: Float, cy: Float, r: Float, amp: Float, rotDeg: Float ->
+                        val p = Path()
+                        val rot = rotDeg * (PI.toFloat() / 180f)
+                        val steps = 144
+                        for (i in 0..steps) {
+                            val t = (i.toFloat() / steps) * (2f * PI.toFloat())
+                            val w = cos(12 * (t - rot))
+                            val rr = r * (1f + amp * sign(w) * abs(w).pow(0.78f))
+                            val x = cx + rr * cos(t)
+                            val y = cy + rr * sin(t)
+                            if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+                        }
+                        p.close()
+                        p
+                    }
+                    val dBtnShape: Shape = if (morphAmount > 0.01f) {
+                        object : Shape {
+                            override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+                                val r = (minOf(size.width, size.height) / 2f) * (1f - 0.082f * morphAmount * 0.65f)
+                                return Outline.Generic(dCookiePath(size.width / 2f, size.height / 2f, r, 0.082f * morphAmount, dSpin))
+                            }
+                        }
+                    } else {
+                        CircleShape
+                    }
+                    val dOrbitColor = MaterialTheme.colorScheme.primary
+                    Box(modifier = Modifier.size(188.dp), contentAlignment = Alignment.Center) {
+                        if (haloAlpha > 0.01f) {
+                            Canvas(
+                                modifier = Modifier
+                                    .size(182.dp)
+                                    .graphicsLayer {
+                                        scaleX = haloScale * dPulse
+                                        scaleY = haloScale * dPulse
+                                    },
+                            ) {
+                                val hp = dCookiePath(
+                                    size.width / 2f,
+                                    size.height / 2f,
+                                    (size.minDimension / 2f) * 0.90f,
+                                    if (isMonet) 0.04f else 0.075f,
+                                    if (isMonet) -dSpin else dSpin,
                                 )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.PowerSettingsNew,
-                                    contentDescription = "Подключить / отключить",
-                                    tint = if (isConnected) LumixDesktopStyle.extendedColors.onConnected else MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(54.dp),
-                                )
+                                drawPath(hp, btnColor.copy(alpha = haloAlpha))
+                                drawPath(hp, btnColor.copy(alpha = haloAlpha * 1.9f), style = Stroke(width = 1.4.dp.toPx()))
+                            }
+                        }
+                        if (isConnecting) {
+                            Canvas(modifier = Modifier.size(170.dp)) {
+                                val strokePx = 3.dp.toPx()
+                                val pad = strokePx / 2f
+                                val arcSize = Size(size.width - strokePx, size.height - strokePx)
+                                drawArc(dOrbitColor.copy(alpha = 0.16f), 0f, 360f, false, Offset(pad, pad), arcSize, style = Stroke(strokePx))
+                                drawArc(dOrbitColor, dOrbit, 108f, false, Offset(pad, pad), arcSize, style = Stroke(strokePx, cap = StrokeCap.Round))
+                                drawArc(dOrbitColor.copy(alpha = 0.50f), dOrbit + 180f, 44f, false, Offset(pad, pad), arcSize, style = Stroke(strokePx, cap = StrokeCap.Round))
+                            }
+                        }
+                        TactilePressable(
+                            onClick = onToggleVpn,
+                            shape = dBtnShape,
+                            containerColor = btnColor,
+                            borderColor = if (isConnected) btnColor.copy(alpha = 0.9f) else MaterialTheme.colorScheme.outlineVariant,
+                            isAccentSurface = isConnected,
+                            isActive = isConnected,
+                            modifier = Modifier.size(144.dp),
+                        ) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                if (isConnecting) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(44.dp),
+                                        strokeWidth = 3.5.dp,
+                                        color = btnTint,
+                                    )
+                                } else {
+                                    AnimatedContent(
+                                        targetState = isConnected,
+                                        transitionSpec = {
+                                            (fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.65f, stiffness = 380f), initialScale = 0.72f)) togetherWith
+                                                (fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.78f))
+                                        },
+                                        label = "desktopConnectIconSwap",
+                                    ) { connected ->
+                                        Icon(
+                                            imageVector = if (connected) Icons.Rounded.Shield else Icons.Rounded.PowerSettingsNew,
+                                            contentDescription = "Подключить / отключить",
+                                            tint = btnTint,
+                                            modifier = Modifier.size(54.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -2178,7 +2314,7 @@ private fun MobileSettingsView(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Kill Switch", style = MaterialTheme.typography.titleSmall)
+                            Text("Блокировка без VPN", style = MaterialTheme.typography.titleSmall)
                             Text("Блокировать трафик при обрыве туннеля", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         AppleSwitch(checked = settings.killSwitchEnabled, onCheckedChange = onSetKillSwitch)
@@ -2214,7 +2350,7 @@ private fun MobileSettingsView(
                 }
             }
 
-            Text("Устройство и HWID", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp))
+            Text("Данные устройства", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp))
             TactileCard(
                 shape = RoundedCornerShape(corner),
                 modifier = Modifier.fillMaxWidth(),
@@ -2229,7 +2365,7 @@ private fun MobileSettingsView(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Отправлять HWID устройства", style = MaterialTheme.typography.titleSmall)
+                            Text("Передавать ID устройства", style = MaterialTheme.typography.titleSmall)
                             Text("Передавать x-hwid и ОС при обновлении", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         AppleSwitch(checked = settings.sendDeviceInfo, onCheckedChange = onSetSendDeviceInfo)
@@ -2322,7 +2458,7 @@ private fun MobileSettingsView(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("Адрес прокси в локальной сети", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("Адрес для других устройств", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(
                                             text = "$ipDisplay : ${settings.mixedPort}",
                                             style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),

@@ -1,7 +1,9 @@
 package app.querr.lumix.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -11,6 +13,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -57,12 +64,23 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sign
+import kotlin.math.sin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -112,9 +130,10 @@ fun TactilePressable(
     val haptics = LocalHapticFeedback.current
     val hapticsEnabled = LumixTheme.hapticsEnabled
 
+    val appleTactile = LumixTheme.appleTactileUi
     val scale by animateFloatAsState(
         targetValue = when {
-            !enabled -> 1f
+            !enabled || !appleTactile -> 1f
             isPressed -> pressedScale
             isFocused -> 1.04f
             else -> 1f
@@ -411,6 +430,52 @@ fun <T> SegmentedPillControl(
  * Solid gradient volume, 1px accent rim, soft breathing pulse in Connected state,
  * spring press physics, and clean icon morphing. Zero blur/glass.
  */
+private fun buildMorphCookiePath(
+    cx: Float,
+    cy: Float,
+    baseRadius: Float,
+    lobes: Int,
+    amp: Float,
+    exponent: Float = 0.78f,
+    rotationRad: Float = 0f,
+    steps: Int = 144,
+): Path {
+    val path = Path()
+    for (i in 0..steps) {
+        val t = (i.toFloat() / steps) * (2f * PI.toFloat())
+        val wave = cos(lobes * (t - rotationRad))
+        val shaped = sign(wave) * abs(wave).pow(exponent)
+        val rr = baseRadius * (1f + amp * shaped)
+        val x = cx + rr * cos(t)
+        val y = cy + rr * sin(t)
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    path.close()
+    return path
+}
+
+private class MorphCookieShape(
+    private val morphAmount: Float,
+    private val rotationRad: Float,
+    private val lobes: Int = 12,
+    private val maxAmp: Float = 0.082f,
+) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val r = (minOf(size.width, size.height) / 2f) * (1f - maxAmp * morphAmount * 0.65f)
+        val path = buildMorphCookiePath(
+            cx = cx,
+            cy = cy,
+            baseRadius = r,
+            lobes = lobes,
+            amp = maxAmp * morphAmount,
+            rotationRad = rotationRad,
+        )
+        return Outline.Generic(path)
+    }
+}
+
 @Composable
 fun PrimaryConnectButton(
     vpnState: VpnState,
@@ -421,7 +486,8 @@ fun PrimaryConnectButton(
     val isConnected = vpnState is VpnState.Connected
     val isBusy = vpnState is VpnState.Connecting || vpnState is VpnState.Disconnecting
     val isError = vpnState is VpnState.Error
-    val ext = LumixTheme.extendedColors
+    val isMonetActive = LumixTheme.isMonetActive
+    val animsEnabled = rememberAndroidAnimationsActive()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptics = LocalHapticFeedback.current
@@ -430,7 +496,7 @@ fun PrimaryConnectButton(
     val baseColor by animateColorAsState(
         targetValue = when {
             isConnected -> MaterialTheme.colorScheme.primary
-            isBusy -> ext.connecting
+            isBusy -> MaterialTheme.colorScheme.primaryContainer
             isError -> MaterialTheme.colorScheme.error
             else -> MaterialTheme.colorScheme.surfaceContainerHighest
         },
@@ -441,7 +507,7 @@ fun PrimaryConnectButton(
     val iconTint by animateColorAsState(
         targetValue = when {
             isConnected -> MaterialTheme.colorScheme.onPrimary
-            isBusy -> Color(0xFF1F1304)
+            isBusy -> MaterialTheme.colorScheme.onPrimaryContainer
             isError -> MaterialTheme.colorScheme.onError
             else -> MaterialTheme.colorScheme.onSurface
         },
@@ -450,42 +516,148 @@ fun PrimaryConnectButton(
     )
 
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed && !isBusy) 0.94f else 1f,
+        targetValue = if (isPressed && !isBusy) 0.94f else if (isBusy) 0.96f else 1f,
         animationSpec = TactilePressSpring,
         label = "primaryConnectPress",
     )
 
-    val infiniteTransition = rememberInfiniteTransition(label = "connectBreath")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = if (isConnected) 1.08f else 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "connectPulse",
+    // Monet mode: button itself morphs smoothly into a puffy 12-petal flower when connected
+    val morphAmount by animateFloatAsState(
+        targetValue = if (isMonetActive && isConnected) 1f else if (isMonetActive && isBusy) 0.48f else 0f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 220f),
+        label = "primaryConnectMorph",
     )
 
-    val topColor = lerp(baseColor, Color.White, 0.14f)
+    // Regular mode: soft COOKIE_12 halo expands behind the round button when connected
+    val haloScale by animateFloatAsState(
+        targetValue = if (isConnected) 1.0f else if (isBusy) 0.96f else 0.80f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 200f),
+        label = "primaryConnectHaloScale",
+    )
+    val haloAlpha by animateFloatAsState(
+        targetValue = if (isConnected) 0.22f else if (isBusy) 0.10f else 0f,
+        animationSpec = tween(320),
+        label = "primaryConnectHaloAlpha",
+    )
+
+    val spinDeg: Float
+    val pulseScale: Float
+    val orbitAngle: Float
+    if (animsEnabled && (isConnected || isBusy)) {
+        val inf = rememberInfiniteTransition(label = "connectMotion")
+        val rot by inf.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(if (isMonetActive) 22000 else 18000, easing = LinearEasing), RepeatMode.Restart),
+            label = "connectSpin",
+        )
+        val p by inf.animateFloat(
+            initialValue = 0.985f,
+            targetValue = if (isConnected) 1.035f else 1.0f,
+            animationSpec = infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "connectPulse",
+        )
+        val orb by inf.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Restart),
+            label = "connectOrbit",
+        )
+        spinDeg = rot
+        pulseScale = p
+        orbitAngle = orb
+    } else {
+        spinDeg = 0f
+        pulseScale = 1f
+        orbitAngle = 0f
+    }
+
+    val buttonShape: Shape = if (morphAmount > 0.01f) {
+        MorphCookieShape(
+            morphAmount = morphAmount,
+            rotationRad = spinDeg * (PI.toFloat() / 180f),
+        )
+    } else {
+        CircleShape
+    }
+
+    val topColor = lerp(baseColor, Color.White, 0.16f)
     val bottomColor = lerp(baseColor, Color.Black, 0.12f)
+    val rimColor = if (LumixTheme.appleTactileUi) {
+        lerp(baseColor, Color.White, 0.30f)
+    } else {
+        baseColor.copy(alpha = 0.85f)
+    }
+    val orbitColor = MaterialTheme.colorScheme.primary
 
     Box(
-        modifier = modifier.size(size + 28.dp),
+        modifier = modifier.size(size + 42.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Subtle solid outer ring (breathing when connected — NO blur!)
-        if (isConnected || isBusy) {
-            Box(
+        // Outer ambient halo (puffy rotating COOKIE_12 in regular mode, soft ring in Monet mode)
+        if (haloAlpha > 0.01f) {
+            Canvas(
                 modifier = Modifier
-                    .size(size + 20.dp)
+                    .size(size + 36.dp)
                     .graphicsLayer {
-                        scaleX = pulseScale
-                        scaleY = pulseScale
-                    }
-                    .clip(CircleShape)
-                    .background(baseColor.copy(alpha = 0.14f))
-                    .border(1.dp, baseColor.copy(alpha = 0.35f), CircleShape),
-            )
+                        scaleX = haloScale * pulseScale
+                        scaleY = haloScale * pulseScale
+                    },
+            ) {
+                val r = this.size.minDimension / 2f
+                val cx = this.size.width / 2f
+                val cy = this.size.height / 2f
+                val haloPath = buildMorphCookiePath(
+                    cx = cx,
+                    cy = cy,
+                    baseRadius = r * 0.90f,
+                    lobes = 12,
+                    amp = if (isMonetActive) 0.04f else 0.075f,
+                    rotationRad = (if (isMonetActive) -spinDeg else spinDeg) * (PI.toFloat() / 180f),
+                )
+                drawPath(path = haloPath, color = baseColor.copy(alpha = haloAlpha))
+                drawPath(
+                    path = haloPath,
+                    color = baseColor.copy(alpha = haloAlpha * 1.9f),
+                    style = Stroke(width = 1.4.dp.toPx()),
+                )
+            }
+        }
+
+        // Rotating orbital arc while connecting / disconnecting
+        if (isBusy) {
+            Canvas(modifier = Modifier.size(size + 26.dp)) {
+                val strokePx = 3.dp.toPx()
+                val pad = strokePx / 2f
+                val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
+                drawArc(
+                    color = orbitColor.copy(alpha = 0.16f),
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = Offset(pad, pad),
+                    size = arcSize,
+                    style = Stroke(width = strokePx),
+                )
+                drawArc(
+                    color = orbitColor,
+                    startAngle = orbitAngle,
+                    sweepAngle = 108f,
+                    useCenter = false,
+                    topLeft = Offset(pad, pad),
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                )
+                drawArc(
+                    color = orbitColor.copy(alpha = 0.50f),
+                    startAngle = orbitAngle + 180f,
+                    sweepAngle = 44f,
+                    useCenter = false,
+                    topLeft = Offset(pad, pad),
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                )
+            }
         }
 
         Box(
@@ -497,13 +669,13 @@ fun PrimaryConnectButton(
                 }
                 .shadow(
                     elevation = if (isConnected) 14.dp else 8.dp,
-                    shape = CircleShape,
+                    shape = buttonShape,
                     ambientColor = baseColor,
                     spotColor = baseColor,
                 )
-                .clip(CircleShape)
+                .clip(buttonShape)
                 .background(Brush.verticalGradient(listOf(topColor, bottomColor)))
-                .border(1.5.dp, lerp(baseColor, Color.White, 0.28f), CircleShape)
+                .border(1.5.dp, rimColor, buttonShape)
                 .clickable(
                     enabled = !isBusy,
                     interactionSource = interactionSource,
@@ -518,17 +690,26 @@ fun PrimaryConnectButton(
         ) {
             if (isBusy) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(size * 0.34f),
+                    modifier = Modifier.size(size * 0.30f),
                     color = iconTint,
-                    strokeWidth = 4.dp,
+                    strokeWidth = 3.5.dp,
                 )
             } else {
-                Icon(
-                    imageVector = if (isConnected) Icons.Rounded.Shield else Icons.Rounded.PowerSettingsNew,
-                    contentDescription = if (isConnected) "Отключить VPN" else "Подключить VPN",
-                    tint = iconTint,
-                    modifier = Modifier.size(size * 0.40f),
-                )
+                AnimatedContent(
+                    targetState = isConnected,
+                    transitionSpec = {
+                        (fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.65f, stiffness = 380f), initialScale = 0.72f)) togetherWith
+                            (fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.78f))
+                    },
+                    label = "primaryConnectIconSwap",
+                ) { connected ->
+                    Icon(
+                        imageVector = if (connected) Icons.Rounded.Shield else Icons.Rounded.PowerSettingsNew,
+                        contentDescription = if (connected) "Отключить VPN" else "Подключить VPN",
+                        tint = iconTint,
+                        modifier = Modifier.size(size * 0.38f),
+                    )
+                }
             }
         }
     }

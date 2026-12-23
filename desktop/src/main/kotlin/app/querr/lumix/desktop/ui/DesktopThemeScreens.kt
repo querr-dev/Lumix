@@ -78,6 +78,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.querr.lumix.desktop.model.DesktopAppLanguage
 import app.querr.lumix.desktop.model.DesktopAppearanceMode
 import app.querr.lumix.desktop.model.DesktopDynamicSource
 import app.querr.lumix.desktop.model.DesktopHomeLayoutStyle
@@ -136,6 +137,7 @@ fun DesktopThemesScreen(
     onSetWallpaper: (File) -> Unit,
     onClearWallpaper: () -> Unit,
     onWallpaperAlphaChange: (Float) -> Unit,
+    onSetAppleTactileUi: (Boolean) -> Unit = {},
 ) {
     val s = LumixDesktopStrings
     val isExpressive = LumixDesktopStyle.isExpressive
@@ -270,6 +272,47 @@ fun DesktopThemesScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            item {
+                val (appleTitle, appleDesc) = when (uiState.settings.appLanguage) {
+                    DesktopAppLanguage.RU -> "Кнопки в стиле Apple" to "Объёмный блик и пружинное нажатие (выкл. — классические плоские)"
+                    DesktopAppLanguage.EN -> "Apple-style tactile buttons" to "Bevel highlight and spring press (off for classic flat buttons)"
+                    DesktopAppLanguage.ZH -> "Apple 质感按钮" to "立体高光与弹性按压（关闭后为经典扁平按钮）"
+                    DesktopAppLanguage.AR -> "أزرار بأسلوب Apple" to "حافة لامعة وضغط مرن (إيقاف للأزرار المسطحة الكلاسيكية)"
+                }
+                TactileCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(cardCorner),
+                    contentPadding = PaddingValues(16.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                indication = null,
+                            ) { onSetAppleTactileUi(!uiState.settings.appleTactileUi) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = appleTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = appleDesc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        AppleSwitch(
+                            checked = uiState.settings.appleTactileUi,
+                            onCheckedChange = onSetAppleTactileUi,
+                        )
                     }
                 }
             }

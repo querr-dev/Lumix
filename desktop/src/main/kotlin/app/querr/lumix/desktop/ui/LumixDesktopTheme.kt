@@ -507,6 +507,7 @@ fun LumixDesktopTheme(
     appLanguage: DesktopAppLanguage = DesktopAppLanguage.RU,
     wallpaperPath: String? = null,
     wallpaperAlpha: Float = 0.22f,
+    appleTactileUi: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val windowsDark = remember { WindowsSystemThemeReader.isWindowsDarkMode() }
@@ -547,6 +548,7 @@ fun LumixDesktopTheme(
         LocalIsExpressiveStyle provides activeTheme.isExpressiveMaterialYou,
         LocalIsMonetActive provides useMonet,
         LocalHasWallpaper provides (wallpaperBitmap != null),
+        LocalDesktopAppleTactileUi provides appleTactileUi,
         LocalDesktopExtendedColors provides extendedColors,
         LocalLayoutDirection provides layoutDir,
         LocalDesktopStrings provides desktopStringsFor(appLanguage),

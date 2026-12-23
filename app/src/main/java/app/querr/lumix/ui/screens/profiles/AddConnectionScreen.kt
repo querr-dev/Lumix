@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import app.querr.lumix.ui.components.LumixFloatingToastHost
 import app.querr.lumix.ui.components.TactilePressable
+import app.querr.lumix.ui.components.TileWatermarkKind
 import app.querr.lumix.ui.components.rememberLumixToastState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -131,6 +132,7 @@ fun AddConnectionScreen(
                     title = lumixTr("Из буфера", "Clipboard", "剪贴板", "من الحافظة"),
                     subtitle = lumixTr("Вставить ссылку", "Paste link", "粘贴链接", "لصق رابط"),
                     icon = Icons.Rounded.ContentPaste,
+                    watermark = TileWatermarkKind.CLOVER_4,
                     onClick = {
                         val text = clipboard.getText()?.text?.trim()
                         if (!text.isNullOrBlank()) {
@@ -145,6 +147,7 @@ fun AddConnectionScreen(
                     title = lumixTr("QR-код", "QR code", "二维码", "رمز QR"),
                     subtitle = lumixTr("Камера", "Camera", "相机", "الكاميرا"),
                     icon = Icons.Rounded.QrCodeScanner,
+                    watermark = TileWatermarkKind.GEM,
                     onClick = onOpenQrScanner,
                     modifier = Modifier.weight(1f),
                 )
@@ -153,6 +156,7 @@ fun AddConnectionScreen(
                     title = lumixTr("По воздуху", "AirShare", "隔空传输", "عبر الشبكة"),
                     subtitle = lumixTr("По Wi-Fi", "Local Wi-Fi", "局域网", "Wi-Fi محلي"),
                     icon = Icons.Rounded.WifiTethering,
+                    watermark = TileWatermarkKind.COOKIE_12,
                     onClick = { showAirShareReceive = true },
                     modifier = Modifier.weight(1f),
                 )
@@ -269,12 +273,17 @@ private fun QuickImportCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    watermark: TileWatermarkKind = TileWatermarkKind.NONE,
 ) {
     TactilePressable(
         onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(22.dp),
         containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        watermark = watermark,
+        watermarkColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        phaseKey = title,
+        watermarkSize = 68.dp,
     ) {
         Column(
             modifier = Modifier

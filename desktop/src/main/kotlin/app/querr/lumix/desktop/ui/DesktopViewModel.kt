@@ -489,6 +489,9 @@ class DesktopViewModel(
     fun setVoidBlackEnabled(enabled: Boolean) {
         repository.updateSettings { it.copy(voidBlackEnabled = enabled) }
     }
+    fun setAppleTactileUi(enabled: Boolean) {
+        repository.updateSettings { it.copy(appleTactileUi = enabled) }
+    }
     fun setUseMonet(enabled: Boolean) = repository.updateSettings { it.copy(useMonet = enabled) }
     fun setDynamicSource(source: DesktopDynamicSource) = repository.updateSettings { it.copy(dynamicSource = source) }
     fun setDynamicWallpaperImage(sourceFile: File) {

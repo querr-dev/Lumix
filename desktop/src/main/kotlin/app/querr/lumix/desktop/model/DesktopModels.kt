@@ -140,8 +140,8 @@ data class DesktopThemeTokens(
 
 @Serializable
 enum class DesktopHomeLayoutStyle(val title: String, val description: String) {
-    CLASSIC("Классическая панель", "Кнопка слева, статус и таймер справа, панель сервера ниже"),
-    CENTER_BUTTON("Кнопка по центру", "Крупная тактильная кнопка по центру, статус и таймер ниже, скорость рядом с пингом"),
+    CENTER_BUTTON("Кнопка по центру", "Крупная тактильная кнопка по центру, статус и таймер ниже, скорость под временем"),
+    CLASSIC("Слева", "Кнопка слева, статус и таймер справа, панель сервера ниже"),
     DOCK_MINIMAL("Кнопка в док-панели", "Минимализм: кнопка питания встроена в док, два компактных блока снизу"),
 }
 
@@ -187,18 +187,18 @@ object DesktopSystemThemes {
     )
     val lumixLight = DesktopLumixTheme(
         id = "sys_lumix_light", name = "Lumix Light", description = "Фирменная светлая для дневного использования",
-        isDark = false, seedColor = 0xFF4F46E5L, isSystemPreset = true,
-        tokens = DesktopThemeTokens(0xFFF3F5F9L, 0xFFFFFFFFL, 0xFFE8ECF4L, 0xFFD7DFECL, 0xFF101623L, 0xFF5B667AL, 0xFF4F46E5L, 0xFFFFFFFFL, 0xFF10B981L, 0xFFF59E0BL, 0xFFEF4444L),
+        isDark = false, seedColor = 0xFF6B628FL, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFFF4F2F7L, 0xFFFFFFFFL, 0xFFEAE6F2L, 0xFFD9D3E6L, 0xFF1B1726L, 0xFF635B75L, 0xFF6B628FL, 0xFFFFFFFFL, 0xFF10B981L, 0xFFF59E0BL, 0xFFEF4444L),
     )
     val lumixDark = DesktopLumixTheme(
         id = "sys_lumix_dark", name = "Lumix Dark", description = "Фирменная тёмная по умолчанию",
-        isDark = true, seedColor = 0xFF7C5CFFL, isSystemPreset = true,
-        tokens = DesktopThemeTokens(0xFF0F1117L, 0xFF181B24L, 0xFF212635L, 0xFF2B3142L, 0xFFF1F5F9L, 0xFF94A3B8L, 0xFF7C5CFFL, 0xFFFFFFFFL, 0xFF22C55EL, 0xFFF59E0BL, 0xFFEF4444L),
+        isDark = true, seedColor = 0xFFBCB3DBL, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF14111CL, 0xFF1D1928L, 0xFF282336L, 0xFF362F48L, 0xFFF2EFF7L, 0xFFA29BB5L, 0xFFBCB3DBL, 0xFF1D182BL, 0xFF4ADE80L, 0xFFF59E0BL, 0xFFEF4444L),
     )
     val voidBlack = DesktopLumixTheme(
         id = "sys_void_black", name = "Void Black", description = "Чистый чёрный #000000 для OLED-экранов",
-        isDark = true, seedColor = 0xFF7C5CFFL, isSystemPreset = true,
-        tokens = DesktopThemeTokens(0xFF000000L, 0xFF0B0D12L, 0xFF141720L, 0xFF232836L, 0xFFF5F7FAL, 0xFF8B95A7L, 0xFF7C5CFFL, 0xFFFFFFFFL, 0xFF22C55EL, 0xFFF59E0BL, 0xFFEF4444L),
+        isDark = true, seedColor = 0xFFBCB3DBL, isSystemPreset = true,
+        tokens = DesktopThemeTokens(0xFF000000L, 0xFF0D0B12L, 0xFF171420L, 0xFF282336L, 0xFFF5F3F9L, 0xFF968FA8L, 0xFFBCB3DBL, 0xFF1D182BL, 0xFF4ADE80L, 0xFFF59E0BL, 0xFFEF4444L),
     )
     val scarlet = DesktopLumixTheme(
         id = "sys_scarlet", name = "Scarlet", description = "Тёмный фон с красно-алым акцентом",
@@ -403,12 +403,13 @@ data class DesktopSettings(
     val useMonet: Boolean = false,
     val dynamicSource: DesktopDynamicSource = DesktopDynamicSource.OS_ACCENT,
     val dynamicWallpaperPath: String? = null,
-    val homeLayoutStyle: DesktopHomeLayoutStyle = DesktopHomeLayoutStyle.CLASSIC,
+    val homeLayoutStyle: DesktopHomeLayoutStyle = DesktopHomeLayoutStyle.CENTER_BUTTON,
     val appLanguage: DesktopAppLanguage = DesktopAppLanguage.RU,
     val onboardingCompleted: Boolean = false,
     val killSwitchEnabled: Boolean = false,
     val diagnosticsOptIn: Boolean = true,
     val hapticsEnabled: Boolean = true,
+    val appleTactileUi: Boolean = true,
     val customThemes: List<DesktopLumixTheme> = emptyList(),
     val globalWallpaperPath: String? = null,
     val globalWallpaperAlpha: Float = 0.22f,

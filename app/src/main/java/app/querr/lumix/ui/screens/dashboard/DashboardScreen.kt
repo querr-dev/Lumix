@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -164,7 +165,7 @@ fun DashboardScreen(
         }
         val statusDotColor = when (uiState.vpnState) {
             is VpnState.Connected -> LumixTheme.extendedColors.connected
-            is VpnState.Connecting, is VpnState.Disconnecting -> LumixTheme.extendedColors.connecting
+            is VpnState.Connecting, is VpnState.Disconnecting -> MaterialTheme.colorScheme.primary
             is VpnState.Error -> MaterialTheme.colorScheme.error
             is VpnState.Disconnected -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
         }
@@ -288,13 +289,22 @@ fun DashboardScreen(
                         )
                     }
 
+                    if (isConnected) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "↓ ${app.querr.lumix.core.common.Formatters.formatSpeed(trafficStats.downloadSpeedBps)}  ·  ↑ ${app.querr.lumix.core.common.Formatters.formatSpeed(trafficStats.uploadSpeedBps)}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
                     Spacer(modifier = Modifier.weight(1f))
 
                     SelectedServerCard(
                         profile = uiState.selectedProfile,
                         isAutoSelect = uiState.autoSelectFastest,
                         trafficStats = trafficStats,
-                        showSpeed = isConnected,
+                        showSpeed = false,
                         onClick = onOpenServers,
                     )
                 }

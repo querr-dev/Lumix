@@ -26,7 +26,7 @@ import kotlin.system.exitProcess
 val LUMIX_DESKTOP_VERSION: String =
     System.getProperty("jpackage.app-version")?.takeIf { it.isNotBlank() }
         ?: System.getProperty("lumix.version")?.takeIf { it.isNotBlank() }
-        ?: "2.0.0"
+        ?: "2.1.0"
 private const val DESKTOP_UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/querr-dev/Lumix/main/update.json"
 private const val DESKTOP_UPDATE_MANIFEST_FALLBACK_URL = "https://raw.githubusercontent.com/querr-dev/Lumix/master/update.json"
 

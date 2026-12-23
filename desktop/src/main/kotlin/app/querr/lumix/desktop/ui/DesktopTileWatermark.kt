@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -53,6 +54,8 @@ import kotlin.math.sin
  * Set to false when window is minimized/hidden OR when system Reduce Motion is enabled.
  */
 val LocalTileAnimationsEnabled = staticCompositionLocalOf { true }
+
+val LocalDesktopAppleTactileUi = staticCompositionLocalOf { true }
 
 /**
  * Pure abstract, puffy, solid-fill Material 3 Expressive shapes.
@@ -107,6 +110,9 @@ fun rememberTactileBevelBrush(
     accent: Color = MaterialTheme.colorScheme.primary,
     isAccentSurface: Boolean = false,
 ): Brush {
+    if (!LocalDesktopAppleTactileUi.current) {
+        return SolidColor(if (isHovered) lerp(baseBorder, accent, 0.45f) else baseBorder)
+    }
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val topHighlight = when {
         isAccentSurface && isDark -> Color.White.copy(alpha = if (isHovered) 0.34f else 0.24f)
@@ -128,6 +134,14 @@ fun rememberTactileSurfaceBrush(
     isPressed: Boolean = false,
     enabled: Boolean = true,
 ): Brush {
+    if (!LocalDesktopAppleTactileUi.current) {
+        val flat = when {
+            !enabled -> containerColor.copy(alpha = 0.55f)
+            isHovered -> lerp(containerColor, MaterialTheme.colorScheme.onSurface, 0.05f)
+            else -> containerColor
+        }
+        return SolidColor(flat)
+    }
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val base = when {
         !enabled -> containerColor.copy(alpha = 0.55f)

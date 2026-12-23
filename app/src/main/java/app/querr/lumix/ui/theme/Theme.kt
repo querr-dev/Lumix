@@ -46,7 +46,8 @@ val LocalIsExpressiveStyle = staticCompositionLocalOf { true }
 val LocalIsMonetActive = staticCompositionLocalOf { false }
 val LocalHasWallpaper = staticCompositionLocalOf { false }
 val LocalHapticsEnabled = staticCompositionLocalOf { true }
-val LocalHomeLayoutStyle = staticCompositionLocalOf { HomeLayoutStyle.CLASSIC }
+val LocalAppleTactileUi = staticCompositionLocalOf { true }
+val LocalHomeLayoutStyle = staticCompositionLocalOf { HomeLayoutStyle.CENTER_BUTTON }
 val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.RU }
 
 object LumixTheme {
@@ -75,6 +76,11 @@ object LumixTheme {
         @ReadOnlyComposable
         get() = LocalHapticsEnabled.current
 
+    val appleTactileUi: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalAppleTactileUi.current
+
     val homeLayoutStyle: HomeLayoutStyle
         @Composable
         @ReadOnlyComposable
@@ -91,7 +97,8 @@ fun LumixTheme(
     activeTheme: LumixThemeModel = SystemThemes.systemAuto,
     hasWallpaper: Boolean = false,
     hapticsEnabled: Boolean = true,
-    homeLayoutStyle: HomeLayoutStyle = HomeLayoutStyle.CLASSIC,
+    appleTactileUi: Boolean = true,
+    homeLayoutStyle: HomeLayoutStyle = HomeLayoutStyle.CENTER_BUTTON,
     appLanguage: AppLanguage = AppLanguage.RU,
     content: @Composable () -> Unit,
 ) {
@@ -142,6 +149,7 @@ fun LumixTheme(
         LocalIsMonetActive provides effectiveMonet,
         LocalHasWallpaper provides hasWallpaper,
         LocalHapticsEnabled provides hapticsEnabled,
+        LocalAppleTactileUi provides appleTactileUi,
         LocalHomeLayoutStyle provides homeLayoutStyle,
         LocalAppLanguage provides appLanguage,
         LocalLumixStrings provides lumixStringsFor(appLanguage),

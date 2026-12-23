@@ -1,8 +1,7 @@
 package app.querr.lumix.ui.tv
 
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -25,15 +24,35 @@ data class TvStreamingTestResult(
 
 object TvSpeedTestEngine {
 
+    private const val TAG = "TvSpeedTestEngine"
     private const val CLOUDFLARE_TEST_URL = "https://speed.cloudflare.com/__down?bytes=10000000"
-    private const val YOUTUBE_PROBE_URL = "https://www.youtube.com/generate_204"
     private const val MAX_DOWNLOAD_DURATION_MS = 3_200L
+    private const val BROWSER_UA =
+        "Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(3, TimeUnit.SECONDS)
-        .readTimeout(3500, TimeUnit.MILLISECONDS)
-        .callTimeout(4, TimeUnit.SECONDS)
+    private data class ProbeTarget(val url: String, val useHead: Boolean = false)
+
+    private val YOUTUBE_PROBES = listOf(
+        ProbeTarget("https://www.youtube.com/generate_204"),
+        ProbeTarget("https://i.ytimg.com/generate_204"),
+        ProbeTarget("https://m.youtube.com/generate_204"),
+        ProbeTarget("https://www.youtube.com/favicon.ico", useHead = true),
+    )
+
+    private val downloadClient = OkHttpClient.Builder()
+        .connectTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(4, TimeUnit.SECONDS)
+        .callTimeout(5, TimeUnit.SECONDS)
         .followRedirects(true)
+        .retryOnConnectionFailure(true)
+        .build()
+
+    private val probeClient = OkHttpClient.Builder()
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(5, TimeUnit.SECONDS)
+        .callTimeout(6, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .retryOnConnectionFailure(true)
         .build()
 
     fun classifyVerdict(mbps: Double): StreamingVerdict = when {
@@ -44,33 +63,30 @@ object TvSpeedTestEngine {
     }
 
     suspend fun runStreamingTest(): TvStreamingTestResult = withContext(Dispatchers.IO) {
-        coroutineScope {
-            val speedDeferred = async { measureDownloadMbps() }
-            val ytDeferred = async { probeYouTube() }
+        // Probe YouTube BEFORE saturating the tunnel with the 10 MB download test
+        // so slow Wi-Fi / high-ping VPN links never starve the YouTube TLS handshake.
+        val (ytOk, ytPing) = probeYouTube()
+        val speedResult = measureDownloadMbps()
 
-            val speedResult = speedDeferred.await()
-            val (ytOk, ytPing) = ytDeferred.await()
-
-            val mbps = speedResult.getOrDefault(0.0).coerceAtLeast(0.0)
-            TvStreamingTestResult(
-                downloadMbps = mbps,
-                verdict = classifyVerdict(mbps),
-                youtubeAvailable = ytOk,
-                youtubePingMs = ytPing,
-                errorMessage = speedResult.exceptionOrNull()?.message,
-            )
-        }
+        val mbps = speedResult.getOrDefault(0.0).coerceAtLeast(0.0)
+        TvStreamingTestResult(
+            downloadMbps = mbps,
+            verdict = classifyVerdict(mbps),
+            youtubeAvailable = ytOk,
+            youtubePingMs = ytPing,
+            errorMessage = speedResult.exceptionOrNull()?.message,
+        )
     }
 
     private fun measureDownloadMbps(): Result<Double> = runCatching {
         val req = Request.Builder()
             .url(CLOUDFLARE_TEST_URL)
-            .header("User-Agent", "Lumix-TV-SpeedTest/1.0")
+            .header("User-Agent", BROWSER_UA)
             .header("Cache-Control", "no-cache")
             .get()
             .build()
 
-        client.newCall(req).execute().use { resp ->
+        downloadClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) error("HTTP ${resp.code}")
             val body = resp.body ?: error("Пустой ответ CDN")
             val buffer = ByteArray(64 * 1024)
@@ -90,17 +106,32 @@ object TvSpeedTestEngine {
         }
     }
 
-    private fun probeYouTube(): Pair<Boolean, Int?> = runCatching {
-        val req = Request.Builder()
-            .url(YOUTUBE_PROBE_URL)
-            .header("User-Agent", "Lumix-TV-SpeedTest/1.0")
-            .get()
-            .build()
-        val startNs = System.nanoTime()
-        client.newCall(req).execute().use { resp ->
-            val rttMs = ((System.nanoTime() - startNs) / 1_000_000L).toInt().coerceAtLeast(1)
-            val ok = resp.code == 204 || resp.code in 200..399
-            ok to if (ok) rttMs else null
+    private fun probeYouTube(): Pair<Boolean, Int?> {
+        for (target in YOUTUBE_PROBES) {
+            val result = runCatching {
+                val builder = Request.Builder()
+                    .url(target.url)
+                    .header("User-Agent", BROWSER_UA)
+                    .header("Cache-Control", "no-cache")
+                val req = if (target.useHead) builder.head().build() else builder.get().build()
+
+                val startNs = System.nanoTime()
+                probeClient.newCall(req).execute().use { resp ->
+                    val rttMs = ((System.nanoTime() - startNs) / 1_000_000L).toInt().coerceAtLeast(1)
+                    val ok = resp.code == 204 || resp.code in 200..399
+                    if (ok) {
+                        true to rttMs
+                    } else {
+                        Log.w(TAG, "YouTube probe ${target.url} returned HTTP ${resp.code}")
+                        false to null
+                    }
+                }
+            }.onFailure { e ->
+                Log.w(TAG, "YouTube probe ${target.url} failed: ${e.message}")
+            }.getOrDefault(false to null)
+
+            if (result.first) return result
         }
-    }.getOrDefault(false to null)
+        return false to null
+    }
 }

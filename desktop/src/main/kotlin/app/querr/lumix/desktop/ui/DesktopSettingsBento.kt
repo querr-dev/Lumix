@@ -85,6 +85,8 @@ import app.querr.lumix.desktop.platform.DesktopPlatform
 
 const val LUMIX_TELEGRAM_URL = "https://t.me/lumix_dev"
 const val LUMIX_TELEGRAM_HANDLE = "@lumix_dev"
+const val LUMIX_SUPPORT_BOT_URL = "https://t.me/lumix_support_bot"
+const val LUMIX_SUPPORT_BOT_HANDLE = "@lumix_support_bot"
 
 enum class DesktopSettingsSection {
     APPEARANCE,
@@ -128,7 +130,7 @@ fun DesktopSettingsBentoRoot(
         DesktopRoutingMode.BYPASS_RU_AND_LAN -> s.routingRu
         DesktopRoutingMode.PER_APP -> s.routingApps
     }
-    val coreSubtitle = "${settings.coreEngine.title} · ${if (settings.tunnelMode == DesktopTunnelMode.TUN) "TUN" else "Proxy"}"
+    val coreSubtitle = "${settings.coreEngine.title} · ${if (settings.tunnelMode == DesktopTunnelMode.TUN) "VPN" else "Прокси"}"
     val pingMethod = if (settings.pingType == DesktopPingType.TCP) "TCP" else "HTTP"
     val pingMethodSafe = if (settings.appLanguage == DesktopAppLanguage.AR) "\u2066$pingMethod\u2069" else pingMethod
     val pingSecText = if (settings.appLanguage == DesktopAppLanguage.EN) {
@@ -138,9 +140,9 @@ fun DesktopSettingsBentoRoot(
     }
     val pingSubtitle = "$pingMethodSafe · $pingSecText"
     val subSubtitle = when {
-        settings.subAutoUpdate && settings.sendDeviceInfo -> "Auto · HWID"
-        settings.subAutoUpdate -> "Auto · ${settings.subUpdateIntervalHours}h"
-        settings.sendDeviceInfo -> "HWID"
+        settings.subAutoUpdate && settings.sendDeviceInfo -> "Авто · ID"
+        settings.subAutoUpdate -> "Авто · ${settings.subUpdateIntervalHours} ${s.hoursShort}"
+        settings.sendDeviceInfo -> "ID"
         else -> s.manual
     }
     val systemSubtitle = DesktopPlatform.osDisplayName
@@ -708,7 +710,7 @@ fun DesktopCoreSettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Адрес прокси в LAN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(s.allowLanProxyLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text("$ipDisplay : ${settings.mixedPort}", style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), fontWeight = FontWeight.SemiBold)
                                 }
                                 IconButton(
@@ -1103,6 +1105,30 @@ fun DesktopDiagnosticsSettingsScreen(
             }
         }
 
+        AboutLinkBentoTile(
+            title = when {
+                isEn -> "Lumix Support (bot)"
+                isZh -> "Lumix 客服机器人"
+                isAr -> "دعم Lumix (بوت)"
+                else -> "Поддержка Lumix (бот)"
+            },
+            subtitle = "\u2066$LUMIX_SUPPORT_BOT_HANDLE\u2069 — ${
+                when {
+                    isEn -> "questions, bugs, and help"
+                    isZh -> "问题咨询、故障反馈与帮助"
+                    isAr -> "الأسئلة والأعطال والمساعدة"
+                    else -> "вопросы, баги и помощь"
+                }
+            }",
+            icon = Icons.AutoMirrored.Rounded.Send,
+            watermark = TileWatermarkKind.BUN,
+            onClick = {
+                runCatching { openExternalUrlOnWindows(LUMIX_SUPPORT_BOT_URL) }.onFailure {
+                    clipboard.setText(AnnotatedString(LUMIX_SUPPORT_BOT_URL))
+                }
+            },
+        )
+
         TactilePressable(
             onClick = onOpenLogs,
             modifier = Modifier.fillMaxWidth(),
@@ -1266,6 +1292,25 @@ fun DesktopAboutScreen(
             icon = Icons.AutoMirrored.Rounded.Send,
             watermark = TileWatermarkKind.ARCH,
             onClick = { openOrCopy(LUMIX_TELEGRAM_URL, "Telegram") },
+        )
+        AboutLinkBentoTile(
+            title = when (language) {
+                DesktopAppLanguage.EN -> "Lumix Support (bot)"
+                DesktopAppLanguage.ZH -> "Lumix 客服机器人"
+                DesktopAppLanguage.AR -> "دعم Lumix (بوت)"
+                DesktopAppLanguage.RU -> "Поддержка Lumix (бот)"
+            },
+            subtitle = "\u2066$LUMIX_SUPPORT_BOT_HANDLE\u2069 — ${
+                when (language) {
+                    DesktopAppLanguage.EN -> "questions, bugs, and help"
+                    DesktopAppLanguage.ZH -> "问题咨询、故障反馈与帮助"
+                    DesktopAppLanguage.AR -> "الأسئلة والأعطال والمساعدة"
+                    DesktopAppLanguage.RU -> "вопросы, баги и помощь"
+                }
+            }",
+            icon = Icons.Rounded.BugReport,
+            watermark = TileWatermarkKind.BUN,
+            onClick = { openOrCopy(LUMIX_SUPPORT_BOT_URL, "Support") },
         )
         AboutLinkBentoTile(
             title = "GitHub",

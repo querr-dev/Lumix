@@ -84,6 +84,7 @@ import app.querr.lumix.ui.components.TactilePressable
 import app.querr.lumix.ui.theme.AppIconVariant
 import app.querr.lumix.ui.theme.ColorSchemeGenerator
 import app.querr.lumix.ui.theme.LumixTheme
+import app.querr.lumix.ui.theme.lumixTr
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -201,6 +202,48 @@ fun ThemeSettingsScreen(
                 onSelectIcon = viewModel::selectAppIcon,
                 onToggleIconMonet = viewModel::setAppIconUseMonet,
             )
+
+            // Apple Tactile UI toggle (ON by default -> disable for classic flat buttons)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(cardCorner),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = lumixTr(
+                                "Кнопки в стиле Apple",
+                                "Apple-style tactile buttons",
+                                "Apple 质感按钮",
+                                "أزرار بأسلوب Apple",
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = lumixTr(
+                                "Объёмный блик и пружинное нажатие (выкл. — классические плоские)",
+                                "Bevel highlight and spring press (off for classic flat buttons)",
+                                "立体高光与弹性按压（关闭后为经典扁平按钮）",
+                                "حافة لامعة وضغط مرن (إيقاف للأزرار المسطحة الكلاسيكية)",
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = snapshot.appleTactileUi,
+                        onCheckedChange = viewModel::setAppleTactileUi,
+                    )
+                }
+            }
 
             // App Wallpaper card
             Surface(

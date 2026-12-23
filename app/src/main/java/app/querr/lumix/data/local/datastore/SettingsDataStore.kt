@@ -70,10 +70,11 @@ data class LumixSettings(
     val appIconDynamicColor: Boolean = false,
     val autoCheckAppUpdates: Boolean = true,
     // v1.0.3 UX & Onboarding settings
-    val homeLayoutStyle: HomeLayoutStyle = HomeLayoutStyle.CLASSIC,
+    val homeLayoutStyle: HomeLayoutStyle = HomeLayoutStyle.CENTER_BUTTON,
     val appLanguage: AppLanguage = AppLanguage.RU,
     val onboardingCompleted: Boolean = false,
     val hapticsEnabled: Boolean = true,
+    val appleTactileUi: Boolean = true,
     val diagnosticsOptIn: Boolean = true,
     val killSwitchEnabled: Boolean = false,
 ) {
@@ -130,6 +131,7 @@ class SettingsDataStore @Inject constructor(
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val APPLE_TACTILE_UI = booleanPreferencesKey("apple_tactile_ui")
         val DIAGNOSTICS_OPT_IN = booleanPreferencesKey("diagnostics_opt_in")
         val KILL_SWITCH_ENABLED = booleanPreferencesKey("kill_switch_enabled")
     }
@@ -181,10 +183,11 @@ class SettingsDataStore @Inject constructor(
             autoCheckAppUpdates = prefs[Keys.AUTO_CHECK_APP_UPDATES] ?: true,
             homeLayoutStyle = prefs[Keys.HOME_LAYOUT_STYLE]
                 ?.let { runCatching { HomeLayoutStyle.valueOf(it) }.getOrNull() }
-                ?: HomeLayoutStyle.CLASSIC,
+                ?: HomeLayoutStyle.CENTER_BUTTON,
             appLanguage = AppLanguage.fromCode(prefs[Keys.APP_LANGUAGE]),
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
+            appleTactileUi = prefs[Keys.APPLE_TACTILE_UI] ?: true,
             diagnosticsOptIn = prefs[Keys.DIAGNOSTICS_OPT_IN] ?: true,
             killSwitchEnabled = prefs[Keys.KILL_SWITCH_ENABLED] ?: false,
         )
@@ -409,6 +412,10 @@ class SettingsDataStore @Inject constructor(
 
     suspend fun setHapticsEnabled(enabled: Boolean) {
         context.lumixDataStore.edit { prefs -> prefs[Keys.HAPTICS_ENABLED] = enabled }
+    }
+
+    suspend fun setAppleTactileUi(enabled: Boolean) {
+        context.lumixDataStore.edit { prefs -> prefs[Keys.APPLE_TACTILE_UI] = enabled }
     }
 
     suspend fun setDiagnosticsOptIn(enabled: Boolean) {

@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.querr.lumix.ui.theme.LumixTheme
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -113,6 +115,9 @@ fun rememberTactileBevelBrush(
     accent: Color = MaterialTheme.colorScheme.primary,
     isAccentSurface: Boolean = false,
 ): Brush {
+    if (!LumixTheme.appleTactileUi) {
+        return SolidColor(if (isFocused) accent else baseBorder)
+    }
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val topHighlight = when {
         isAccentSurface && isDark -> Color.White.copy(alpha = if (isFocused) 0.36f else 0.24f)
@@ -134,6 +139,14 @@ fun rememberTactileSurfaceBrush(
     isPressed: Boolean = false,
     enabled: Boolean = true,
 ): Brush {
+    if (!LumixTheme.appleTactileUi) {
+        val flat = when {
+            !enabled -> containerColor.copy(alpha = 0.55f)
+            isFocused -> lerp(containerColor, MaterialTheme.colorScheme.onSurface, 0.06f)
+            else -> containerColor
+        }
+        return SolidColor(flat)
+    }
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val base = when {
         !enabled -> containerColor.copy(alpha = 0.55f)

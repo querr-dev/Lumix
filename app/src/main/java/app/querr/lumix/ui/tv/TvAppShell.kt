@@ -1510,8 +1510,8 @@ private fun TvSettingsContent(
         )
 
         TvToggleSettingRow(
-            title = "Передавать HWID устройства",
-            subtitle = "Отправлять модель ТВ и HWID при обновлении подписки",
+            title = "Передавать ID устройства",
+            subtitle = "Отправлять модель ТВ при обновлении подписки",
             checked = sendHwid,
             onToggle = { onToggleSendHwid(!sendHwid) },
         )

@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
                 activeTheme = themeSnapshot.activeTheme,
                 hasWallpaper = themeSnapshot.effectiveWallpaperPath != null,
                 hapticsEnabled = themeSnapshot.hapticsEnabled,
+                appleTactileUi = themeSnapshot.appleTactileUi,
                 homeLayoutStyle = themeSnapshot.homeLayoutStyle,
                 appLanguage = themeSnapshot.appLanguage,
             ) {

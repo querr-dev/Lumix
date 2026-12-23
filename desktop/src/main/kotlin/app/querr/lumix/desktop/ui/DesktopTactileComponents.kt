@@ -254,8 +254,9 @@ fun TactilePressable(
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
 
+    val appleTactile = LocalDesktopAppleTactileUi.current
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) pressedScale else 1f,
+        targetValue = if (isPressed && enabled && appleTactile) pressedScale else 1f,
         animationSpec = DesktopSpringPress,
     )
 
