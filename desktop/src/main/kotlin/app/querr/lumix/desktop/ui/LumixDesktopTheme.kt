@@ -247,12 +247,12 @@ object DesktopColorSchemeGenerator {
                 background = Color(0xFF000000),
                 surface = Color(0xFF000000),
                 surfaceContainerLowest = Color(0xFF000000),
-                surfaceContainerLow = Color(0xFF0B0D12),
-                surfaceContainer = Color(0xFF0B0D12),
-                surfaceContainerHigh = Color(0xFF141720),
-                surfaceContainerHighest = Color(0xFF1C212E),
-                outline = Color(0xFF232836),
-                outlineVariant = Color(0xFF232836),
+                surfaceContainerLow = Color(0xFF0D0B12),
+                surfaceContainer = Color(0xFF0D0B12),
+                surfaceContainerHigh = Color(0xFF171420),
+                surfaceContainerHighest = Color(0xFF282336),
+                outline = Color(0xFF282336),
+                outlineVariant = Color(0xFF282336),
             )
         } else {
             base

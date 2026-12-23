@@ -113,8 +113,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -694,13 +697,24 @@ private fun MobileDashboardView(
                         .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 118.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Row(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             text = "Lumix",
                             style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
+                        uiState.activeSubscription?.let { sub ->
+                            Text(
+                                text = sub.name,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.weight(1f))
@@ -776,11 +790,18 @@ private fun MobileDashboardView(
                         CircleShape
                     }
                     val dOrbitColor = MaterialTheme.colorScheme.primary
-                    Box(modifier = Modifier.size(188.dp), contentAlignment = Alignment.Center) {
+                    val dTopColor = lerp(btnColor, Color.White, 0.16f)
+                    val dBottomColor = lerp(btnColor, Color.Black, 0.12f)
+                    val dRimColor = if (LocalDesktopAppleTactileUi.current) {
+                        lerp(btnColor, Color.White, 0.30f)
+                    } else {
+                        btnColor.copy(alpha = 0.85f)
+                    }
+                    Box(modifier = Modifier.size(196.dp), contentAlignment = Alignment.Center) {
                         if (haloAlpha > 0.01f) {
                             Canvas(
                                 modifier = Modifier
-                                    .size(182.dp)
+                                    .size(190.dp)
                                     .graphicsLayer {
                                         scaleX = haloScale * dPulse
                                         scaleY = haloScale * dPulse
@@ -798,7 +819,7 @@ private fun MobileDashboardView(
                             }
                         }
                         if (isConnecting) {
-                            Canvas(modifier = Modifier.size(170.dp)) {
+                            Canvas(modifier = Modifier.size(180.dp)) {
                                 val strokePx = 3.dp.toPx()
                                 val pad = strokePx / 2f
                                 val arcSize = Size(size.width - strokePx, size.height - strokePx)
@@ -807,53 +828,73 @@ private fun MobileDashboardView(
                                 drawArc(dOrbitColor.copy(alpha = 0.50f), dOrbit + 180f, 44f, false, Offset(pad, pad), arcSize, style = Stroke(strokePx, cap = StrokeCap.Round))
                             }
                         }
-                        TactilePressable(
-                            onClick = onToggleVpn,
-                            shape = dBtnShape,
-                            containerColor = btnColor,
-                            borderColor = if (isConnected) btnColor.copy(alpha = 0.9f) else MaterialTheme.colorScheme.outlineVariant,
-                            isAccentSurface = isConnected,
-                            isActive = isConnected,
-                            modifier = Modifier.size(144.dp),
+                        Box(
+                            modifier = Modifier
+                                .size(154.dp)
+                                .shadow(
+                                    elevation = if (isConnected) 14.dp else 8.dp,
+                                    shape = dBtnShape,
+                                    ambientColor = btnColor,
+                                    spotColor = btnColor,
+                                )
+                                .clip(dBtnShape)
+                                .background(Brush.verticalGradient(listOf(dTopColor, dBottomColor)))
+                                .border(1.5.dp, dRimColor, dBtnShape)
+                                .clickable(enabled = !isConnecting, onClick = onToggleVpn),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                if (isConnecting) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(44.dp),
-                                        strokeWidth = 3.5.dp,
-                                        color = btnTint,
+                            if (isConnecting) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(46.dp),
+                                    strokeWidth = 3.5.dp,
+                                    color = btnTint,
+                                )
+                            } else {
+                                AnimatedContent(
+                                    targetState = isConnected,
+                                    transitionSpec = {
+                                        (fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.65f, stiffness = 380f), initialScale = 0.72f)) togetherWith
+                                            (fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.78f))
+                                    },
+                                    label = "desktopConnectIconSwap",
+                                ) { connected ->
+                                    Icon(
+                                        imageVector = if (connected) Icons.Rounded.Shield else Icons.Rounded.PowerSettingsNew,
+                                        contentDescription = "Подключить / отключить",
+                                        tint = btnTint,
+                                        modifier = Modifier.size(58.dp),
                                     )
-                                } else {
-                                    AnimatedContent(
-                                        targetState = isConnected,
-                                        transitionSpec = {
-                                            (fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.65f, stiffness = 380f), initialScale = 0.72f)) togetherWith
-                                                (fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.78f))
-                                        },
-                                        label = "desktopConnectIconSwap",
-                                    ) { connected ->
-                                        Icon(
-                                            imageVector = if (connected) Icons.Rounded.Shield else Icons.Rounded.PowerSettingsNew,
-                                            contentDescription = "Подключить / отключить",
-                                            tint = btnTint,
-                                            modifier = Modifier.size(54.dp),
-                                        )
-                                    }
                                 }
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                    Text(
-                        text = statusLabel,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isConnected) LumixDesktopStyle.extendedColors.connected else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    val dStatusDotColor = when {
+                        isConnected -> LumixDesktopStyle.extendedColors.connected
+                        isConnecting -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(dStatusDotColor),
+                        )
+                        Text(
+                            text = statusLabel,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(4.dp))
 
