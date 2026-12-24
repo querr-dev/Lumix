@@ -250,6 +250,13 @@
       </article>
     </section>
 
+    <section class="card" style="margin-top: 16px; text-align: left;">
+      <h2>О предупреждениях безопасности при установке</h2>
+      <p>Это стандартные предупреждения системы для приложений, скачанных напрямую с GitHub (без платного сертификата Apple и вне Google Play). Их не стоит пугаться: код Lumix полностью открыт (GPL-3.0), а контрольные суммы SHA-256 публикуются в <a href="https://raw.githubusercontent.com/querr-dev/Lumix/main/update.json">update.json</a> и в релизах.</p>
+      <p style="margin-top: 10px;"><strong>macOS:</strong> если появится окно «Apple не удалось подтвердить…», нажмите «Готово», откройте <em>Системные настройки → Конфиденциальность и безопасность</em> и нажмите <strong>«Всё равно открыть»</strong>. Либо через Терминал: <code>sudo xattr -rd com.apple.quarantine /Applications/Lumix.app</code></p>
+      <p style="margin-top: 10px;"><strong>Android:</strong> при появлении предупреждения Google Play Protect нажмите «Подробнее» → «Всё равно установить».</p>
+    </section>
+
     <footer>
       <p>© 2026 <a href="https://github.com/querr-dev/Lumix">Lumix</a> · Лицензия GNU GPL v3.0 · <a href="https://www.donationalerts.com/r/querrka">Поддержать проект</a></p>
     </footer>

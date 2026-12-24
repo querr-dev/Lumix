@@ -90,12 +90,13 @@ export default {
       return new Response("Not found", { status: 404 });
     }
 
-    // Optional secret token check
-    if (env.WEBHOOK_SECRET) {
-      const provided = request.headers.get("X-Telegram-Bot-Api-Secret-Token");
-      if (provided !== env.WEBHOOK_SECRET) {
-        return new Response("Forbidden", { status: 403 });
-      }
+    // Mandatory secret token check
+    if (!env.WEBHOOK_SECRET) {
+      return new Response("Missing WEBHOOK_SECRET", { status: 500 });
+    }
+    const provided = request.headers.get("X-Telegram-Bot-Api-Secret-Token");
+    if (!provided || provided !== env.WEBHOOK_SECRET) {
+      return new Response("Forbidden", { status: 403 });
     }
 
     const botToken = env.BOT_TOKEN;

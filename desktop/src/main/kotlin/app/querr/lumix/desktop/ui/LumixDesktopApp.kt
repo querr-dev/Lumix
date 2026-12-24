@@ -52,11 +52,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -67,6 +69,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.ScreenshotMonitor
@@ -87,6 +90,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
@@ -1035,14 +1040,34 @@ private fun MobileServersView(
     }
 
     var selectedTabIndex by remember { mutableIntStateOf(0) }
+    var searchQuery by remember { mutableStateOf("") }
+    var sortByPing by remember { mutableStateOf(false) }
     val safeTabIndex = selectedTabIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
     val activeTab = tabs.getOrElse(safeTabIndex) { DesktopServersTab.All }
 
-    val filteredProfiles = remember(uiState.profiles, activeTab) {
-        when (activeTab) {
+    val filteredProfiles = remember(uiState.profiles, activeTab, searchQuery, sortByPing) {
+        val byTab = when (activeTab) {
             DesktopServersTab.All -> uiState.profiles
             is DesktopServersTab.Sub -> uiState.profiles.filter { it.subscriptionId == activeTab.subscription.id }
             DesktopServersTab.Manual -> uiState.profiles.filter { it.subscriptionId == null }
+        }
+        val q = searchQuery.trim().lowercase()
+        val byQuery = if (q.isEmpty()) byTab else byTab.filter { p ->
+            p.name.lowercase().contains(q) ||
+                p.serverAddress.lowercase().contains(q) ||
+                p.protocol.lowercase().contains(q)
+        }
+        if (!sortByPing) {
+            byQuery
+        } else {
+            byQuery.sortedBy { p ->
+                val ms = p.latencyMs
+                when {
+                    ms == null -> Int.MAX_VALUE - 1
+                    ms < 0 -> Int.MAX_VALUE
+                    else -> ms
+                }
+            }
         }
     }
 
@@ -1108,6 +1133,60 @@ private fun MobileServersView(
                     ),
                 ),
         ) {
+            // Search + sort by ping row (matches Android ServersScreen)
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = {
+                    val s = LumixDesktopStrings
+                    val ph = when {
+                        s === DesktopStringsEn -> "Search server or protocol…"
+                        s === DesktopStringsZh -> "搜索服务器或协议…"
+                        s === DesktopStringsAr -> "ابحث عن خادم أو بروتوكول…"
+                        else -> "Поиск сервера или протокола…"
+                    }
+                    Text(ph, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Rounded.Clear, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val s = LumixDesktopStrings
+                val sortLabel = when {
+                    s === DesktopStringsEn -> "By ping"
+                    s === DesktopStringsZh -> "按延迟"
+                    s === DesktopStringsAr -> "حسب البينغ"
+                    else -> "По пингу"
+                }
+                FilterChip(
+                    selected = sortByPing,
+                    onClick = { sortByPing = !sortByPing },
+                    label = { Text(sortLabel, maxLines = 1) },
+                    leadingIcon = {
+                        Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                )
+            }
+
             if (tabs.size > 1) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     PrimaryScrollableTabRow(
@@ -1287,11 +1366,11 @@ private fun AutoSelectServerRow(
         containerColor = containerColor,
         borderColor = borderColor,
         borderWidth = if (isSelected) 1.5.dp else 1.dp,
-        watermark = TileWatermarkKind.FLOWER,
-        watermarkColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
+        watermark = TileWatermarkKind.SOFT_STAR_5,
+        watermarkColor = MaterialTheme.colorScheme.primary,
         isActive = isSelected,
         phaseKey = "auto_select_row",
-        watermarkSize = 80.dp,
+        watermarkSize = 84.dp,
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 13.dp),
     ) {
