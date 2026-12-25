@@ -1,18 +1,18 @@
 {
-  "versionName": "2.1.0",
+  "versionName": "2.1.1",
   "minSupportedVersion": "1.0.0",
-  "publishedAt": "2026-12-23T10:53:06Z",
-  "releasePageUrl": "https://github.com/querr-dev/Lumix/releases/tag/v2.1.0",
-  "changelog": "## Что нового в Lumix 2.1.0\r\n\r\n### Общий интерфейс и темы\r\n- Обновлена фирменная палитра **Lumix Dark / Light / Void Black** под цвета иконки приложения (`#14111C` / `#BCB3DB`).\r\n- Упрощены формулировки в настройках, онбординге и Android TV — технические термины заменены на понятные названия без удаления функций.\r\n- Стиль главного экрана **«Кнопка по центру»** установлен по умолчанию и поднят первым в списке; скорость подключения отображается под таймером. Предыдущая «Классическая панель» переименована в **«Слева»**.\r\n- Добавлен переключатель **«Кнопки в стиле Apple»** в `Настройки → Оформление` (включён по умолчанию).\r\n- Обновлена кнопка включения: в обычной теме — двойная орбитальная дуга при подключении и вращающийся ореол `COOKIE_12`; в теме **Monet / Динамическая** — плавный переход самой кнопки в 12-лепестковый цветок.\r\n- Убран жёлтый цвет при подключении — индикаторы, полоса состояния и кнопки окрашиваются в цвет текущей темы.\r\n- Выровнены фигуры Material 3 Expressive на Android и Desktop (включая «Автовыбор» и карточку подписки в разделе «Серверы»).\r\n\r\n### Поддержка\r\n- Добавлена кнопка **«Поддержка Lumix (бот)»** (`@lumix_support_bot`) в разделах «Диагностика» и «О Lumix».\r\n- Добавлен код Cloudflare Worker (`cloudflare/lumix-support-worker/worker.js`) для ретрансляции обращений поддержки.\r\n\r\n### Android TV\r\n- Исправлен ложный статус «YouTube недоступен» в тесте скорости: проверка YouTube выполняется до замера загрузки, добавлены стандартный `User-Agent`, отдельные таймауты и резервные адреса (`www.youtube.com/generate_204`, `i.ytimg.com/generate_204`, `m.youtube.com/generate_204`, `HEAD www.youtube.com/favicon.ico`).\r\n\r\n---\r\n\r\n## Downloads\r\n- **Android:** `Lumix-2.1.0-release.apk` (`versionCode 13`)\r\n- **Android TV:** `LumixTV-2.1.0-release.apk` (`versionCode 13`)\r\n- **macOS (x64):** `Lumix-macOS-x64.dmg`\r\n- **Windows / Linux:** `Lumix-Windows-Setup.exe` `Lumix-Linux-x64.tar.gz`",
+  "publishedAt": "2026-12-25T17:07:56Z",
+  "releasePageUrl": "https://github.com/querr-dev/Lumix/releases/tag/v2.1.1",
+  "changelog": "## Что нового в Lumix 2.1.1\n\n### Исправления и улучшения по отзывам с 4PDA\n- **Сортировка по пингу (Android):** исправлена ошибка, из-за которой узлы с таймаутом (`-1`) оказывались выше рабочих серверов — теперь они отображаются внизу списка.\n- **Переименование подписки (Android / Desktop):** в карточке подписки добавлена кнопка редактирования (карандаш) и диалог переименования на 4 языках (`ru / en / zh / ar`).\n- **Проверка пинга (Android):** в режимах `PROXY_GET` / `PROXY_HEAD` при неудачной HTTP-проверке больше не возвращается ложное значение TCP-ответа (`UNREACHABLE_LATENCY`).\n- **Поиск и сортировка по пингу (Desktop):** добавлены строка поиска серверов/протоколов и фильтр «По пингу» в разделе «Серверы».\n- **Документация и сайт:** добавлено пояснение о стандартных предупреждениях безопасности macOS (Gatekeeper) и Android (Play Protect) со способами обхода и проверкой SHA-256.\n- **Безопасность бота поддержки:** переменная `WEBHOOK_SECRET` в Cloudflare Worker сделана обязательной.\n\n---\n\n## Downloads\n- **Android:** `Lumix-2.1.1-release.apk` (`versionCode 14`)\n- **Android TV:** `LumixTV-2.1.1-release.apk` (`versionCode 14`)\n- **macOS (x64):** `Lumix-macOS-x64.dmg`\n- **Windows / Linux:** собираются автоматически и загружаются в этот релиз",
   "android": {
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.0/Lumix-2.1.0-release.apk",
-    "sha256": "948b38d6282024c0667429a50d6c6cca9ecf6327113d1ef2e449c15184ac2f0f",
-    "sizeBytes": 91969815
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.1/Lumix-2.1.1-release.apk",
+    "sha256": "c179d8077cf5f42d8699ee4fa5a62b357e2c882800be3b255c0d4eb50f2a6d6f",
+    "sizeBytes": 91971538
   },
   "androidTv": {
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.0/LumixTV-2.1.0-release.apk",
-    "sha256": "0aa87c6e249ab696bd49a1400544e3de9a901824def769db4f3c2450a445f58d",
-    "sizeBytes": 46369178
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.1/LumixTV-2.1.1-release.apk",
+    "sha256": "c2df82cd076fc91cefda0b7a76ececcf5b001e8363739e94861c85b957589524",
+    "sizeBytes": 46369182
   },
   "windows": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.0/Lumix-Windows-Setup.exe",
@@ -20,9 +20,9 @@
     "sizeBytes": 136898969
   },
   "macos": {
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.0/Lumix-macOS-x64.dmg",
-    "sha256": "f96a311f3124305052ab2cdb94a6f42e135192cc160005b820e4ad6488278663",
-    "sizeBytes": 160692101
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.1/Lumix-macOS-x64.dmg",
+    "sha256": "d2f3becac4612212363039d0cc6c3240a207a3e614edead7b0a2b56357f3bf19",
+    "sizeBytes": 160720491
   },
   "linux": {
     "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.0/Lumix-Linux-x64.tar.gz",
