@@ -410,6 +410,15 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    fun onRenameSubscription(subscriptionId: String, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            repository.renameSubscription(subscriptionId, trimmed)
+            _events.emit(DashboardEvent.ShowMessage("Подписка переименована"))
+        }
+    }
+
     fun onDeleteSubscription(subscriptionId: String) {
         viewModelScope.launch {
             repository.deleteSubscription(subscriptionId)

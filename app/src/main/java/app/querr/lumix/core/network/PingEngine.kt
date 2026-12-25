@@ -115,7 +115,7 @@ class PingEngine @Inject constructor(
         if (serverRtt < 0) return@withContext UNREACHABLE_LATENCY
 
         val httpRtt = executeHttpProbe(validUrl, method, timeoutMs, proxy = null)
-        if (httpRtt < 0) serverRtt else maxOf(serverRtt, httpRtt)
+        if (httpRtt < 0) UNREACHABLE_LATENCY else maxOf(serverRtt, httpRtt)
     }
 
     private fun executeHttpProbe(

@@ -21,6 +21,9 @@ interface SubscriptionDao {
     @Upsert
     suspend fun upsert(subscription: SubscriptionEntity)
 
+    @Query("UPDATE subscriptions SET name = :name WHERE id = :id")
+    suspend fun renameById(id: String, name: String)
+
     @Query("DELETE FROM subscriptions WHERE id = :id")
     suspend fun deleteById(id: String)
 }

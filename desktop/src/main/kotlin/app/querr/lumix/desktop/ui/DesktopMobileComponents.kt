@@ -43,6 +43,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PowerSettingsNew
@@ -863,6 +864,7 @@ fun DesktopSubscriptionSummaryCard(
     subscription: DesktopSubscription,
     isRefreshing: Boolean,
     onRefresh: (() -> Unit)? = null,
+    onRename: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -956,6 +958,19 @@ fun DesktopSubscriptionSummaryCard(
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
+                        }
+                    }
+
+                    if (onRename != null) {
+                        IconButton(
+                            onClick = onRename,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = "Переименовать подписку",
+                                modifier = Modifier.size(19.dp),
+                            )
                         }
                     }
 

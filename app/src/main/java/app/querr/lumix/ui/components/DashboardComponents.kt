@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
@@ -943,6 +944,7 @@ fun SubscriptionSummaryCard(
     subscription: Subscription,
     isRefreshing: Boolean,
     onRefresh: (() -> Unit)? = null,
+    onRename: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -1040,6 +1042,19 @@ fun SubscriptionSummaryCard(
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
+                        }
+                    }
+
+                    if (onRename != null) {
+                        IconButton(
+                            onClick = onRename,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = "Переименовать подписку",
+                                modifier = Modifier.size(19.dp),
+                            )
                         }
                     }
 

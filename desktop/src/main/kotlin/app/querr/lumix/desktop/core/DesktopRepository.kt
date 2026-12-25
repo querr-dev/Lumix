@@ -191,6 +191,16 @@ class DesktopRepository(
         }
     }
 
+    fun renameSubscription(subscriptionId: String, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return
+        val cur = _state.value
+        val updatedSubs = cur.subscriptions.map { sub ->
+            if (sub.id == subscriptionId) sub.copy(name = trimmed) else sub
+        }
+        saveState(cur.copy(subscriptions = updatedSubs))
+    }
+
     fun deleteSubscription(subscriptionId: String) {
         val cur = _state.value
         val remainingSubs = cur.subscriptions.filterNot { it.id == subscriptionId }

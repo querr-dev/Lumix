@@ -275,6 +275,13 @@ class LumixRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun renameSubscription(subscriptionId: String, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isNotEmpty()) {
+            subscriptionDao.renameById(subscriptionId, trimmed)
+        }
+    }
+
     override suspend fun deleteSubscription(subscriptionId: String) {
         subscriptionDao.deleteById(subscriptionId)
         val remainingFirst = profileDao.getAll().firstOrNull()?.id

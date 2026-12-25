@@ -292,6 +292,7 @@ fun LumixDesktopApp(
                             onToggleExclude = viewModel::toggleExcludeAutoSelect,
                             onDeleteProfile = viewModel::deleteProfile,
                             onRefreshSub = viewModel::refreshSubscription,
+                            onRenameSub = viewModel::renameSubscription,
                             onDeleteSub = viewModel::deleteSubscription,
                             onShareQr = { title, payload -> qrSharePayload = title to payload },
                             onOpenAddScreen = { route = DesktopRoute.Tab(DesktopDockTab.ADD) },
@@ -1017,6 +1018,7 @@ private fun MobileServersView(
     onToggleExclude: (String, String) -> Unit,
     onDeleteProfile: (String) -> Unit,
     onRefreshSub: (String) -> Unit,
+    onRenameSub: (String, String) -> Unit = { _, _ -> },
     onDeleteSub: (String) -> Unit,
     onShareQr: (title: String, payload: String) -> Unit,
     onOpenAddScreen: () -> Unit,
@@ -1042,6 +1044,8 @@ private fun MobileServersView(
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
     var sortByPing by remember { mutableStateOf(false) }
+    var renameSubTarget by remember { mutableStateOf<DesktopSubscription?>(null) }
+    var renameSubDraft by remember { mutableStateOf("") }
     val safeTabIndex = selectedTabIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
     val activeTab = tabs.getOrElse(safeTabIndex) { DesktopServersTab.All }
 
@@ -1222,6 +1226,10 @@ private fun MobileServersView(
                     subscription = activeTab.subscription,
                     isRefreshing = uiState.isRefreshing,
                     onRefresh = { onRefreshSub(activeTab.subscription.id) },
+                    onRename = {
+                        renameSubTarget = activeTab.subscription
+                        renameSubDraft = activeTab.subscription.name
+                    },
                     onDelete = {
                         onDeleteSub(activeTab.subscription.id)
                         selectedTabIndex = 0
@@ -1341,6 +1349,57 @@ private fun MobileServersView(
                 }
             }
         }
+    }
+
+    renameSubTarget?.let { target ->
+        val s = LumixDesktopStrings
+        val dlgTitle = when {
+            s === DesktopStringsEn -> "Rename subscription"
+            s === DesktopStringsZh -> "重命名订阅"
+            s === DesktopStringsAr -> "إعادة تسمية الاشتراك"
+            else -> "Переименовать подписку"
+        }
+        val fieldLabel = when {
+            s === DesktopStringsEn -> "Name"
+            s === DesktopStringsZh -> "名称"
+            s === DesktopStringsAr -> "الاسم"
+            else -> "Название"
+        }
+        val saveLabel = when {
+            s === DesktopStringsEn -> "Save"
+            s === DesktopStringsZh -> "保存"
+            s === DesktopStringsAr -> "حفظ"
+            else -> "Сохранить"
+        }
+        AlertDialog(
+            onDismissRequest = { renameSubTarget = null },
+            title = { Text(dlgTitle) },
+            text = {
+                OutlinedTextField(
+                    value = renameSubDraft,
+                    onValueChange = { renameSubDraft = it },
+                    singleLine = true,
+                    label = { Text(fieldLabel) },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val trimmed = renameSubDraft.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onRenameSub(target.id, trimmed)
+                        }
+                        renameSubTarget = null
+                    },
+                    enabled = renameSubDraft.isNotBlank(),
+                ) { Text(saveLabel) }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameSubTarget = null }) { Text(s.cancel) }
+            },
+        )
     }
 }
 

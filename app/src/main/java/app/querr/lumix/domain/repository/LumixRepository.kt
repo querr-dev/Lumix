@@ -55,6 +55,7 @@ interface LumixRepository {
 
     suspend fun refreshSubscription(subscriptionId: String): Result<Int>
     suspend fun refreshAllSubscriptions(): Result<Int>
+    suspend fun renameSubscription(subscriptionId: String, newName: String)
     suspend fun deleteSubscription(subscriptionId: String)
     suspend fun deleteProfile(profileId: String)
 

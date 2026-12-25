@@ -374,6 +374,13 @@ class DesktopViewModel(
         }
     }
 
+    fun renameSubscription(subId: String, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return
+        repository.renameSubscription(subId, trimmed)
+        _messages.tryEmit("Подписка переименована")
+    }
+
     fun deleteSubscription(subId: String) {
         repository.deleteSubscription(subId)
     }

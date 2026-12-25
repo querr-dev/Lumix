@@ -171,6 +171,8 @@ fun ServersScreen(
     var subCardExpanded by rememberSaveable { mutableStateOf(false) }
     var qrSharePayload by remember { mutableStateOf<Pair<String, String>?>(null) }
     var airSharePayload by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+    var renameSubTarget by remember { mutableStateOf<Subscription?>(null) }
+    var renameSubDraft by remember { mutableStateOf("") }
     val safeTabIndex = selectedTabIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
     val activeTab = tabs.getOrElse(safeTabIndex) { ServersTab.All }
 
@@ -187,7 +189,14 @@ fun ServersScreen(
             base.filter { it.name.lowercase().contains(q) || it.subtitle.lowercase().contains(q) }
         }
         if (sortByPing) {
-            searched.sortedBy { it.latencyMs ?: Int.MAX_VALUE }
+            searched.sortedBy { item ->
+                val ms = item.latencyMs
+                when {
+                    ms == null -> Int.MAX_VALUE - 1
+                    ms <= 0 -> Int.MAX_VALUE
+                    else -> ms
+                }
+            }
         } else {
             searched
         }
@@ -374,6 +383,10 @@ fun ServersScreen(
                                 subscription = sub,
                                 isRefreshing = uiState.isRefreshing,
                                 onRefresh = { viewModel.onRefreshSubscription(sub.id) },
+                                onRename = {
+                                    renameSubTarget = sub
+                                    renameSubDraft = sub.name
+                                },
                                 onDelete = {
                                     viewModel.onDeleteSubscription(sub.id)
                                     selectedTabIndex = 0
@@ -522,6 +535,42 @@ fun ServersScreen(
         }
     }
     LumixFloatingToastHost(toastState = toastState)
+    }
+
+    renameSubTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { renameSubTarget = null },
+            title = { Text(lumixTr("Переименовать подписку", "Rename subscription", "重命名订阅", "إعادة تسمية الاشتراك")) },
+            text = {
+                OutlinedTextField(
+                    value = renameSubDraft,
+                    onValueChange = { renameSubDraft = it },
+                    singleLine = true,
+                    label = { Text(lumixTr("Название", "Name", "名称", "الاسم")) },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val newName = renameSubDraft.trim()
+                        if (newName.isNotEmpty()) {
+                            viewModel.onRenameSubscription(target.id, newName)
+                        }
+                        renameSubTarget = null
+                    },
+                    enabled = renameSubDraft.isNotBlank(),
+                ) {
+                    Text(lumixTr("Сохранить", "Save", "保存", "حفظ"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameSubTarget = null }) {
+                    Text(lumixTr("Отмена", "Cancel", "取消", "إلغاء"))
+                }
+            },
+        )
     }
 
     val activeQr = qrSharePayload

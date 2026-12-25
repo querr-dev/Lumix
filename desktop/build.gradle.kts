@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "app.querr.lumix"
-version = "2.1.0"
+version = "2.1.1"
 
 kotlin {
     jvmToolchain(21)
@@ -47,7 +47,7 @@ compose.desktop {
                 else -> targetFormats(TargetFormat.Exe, TargetFormat.Msi)
             }
             packageName = "Lumix"
-            packageVersion = "2.1.0"
+            packageVersion = "2.1.1"
             description = "Lumix VPN Client for Windows, Linux & macOS"
             vendor = "Querr"
             copyright = "© 2026 Querr"
