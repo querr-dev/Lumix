@@ -4,7 +4,7 @@ Free open-source VPN client in the Material 3 Expressive style for Android, Andr
 
 <div align="center">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/lumix-hero-dark.svg"><img src="docs/assets/lumix-hero-light.svg" width="100%" alt="Lumix — Next-gen VPN client"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/lumix-hero-en-dark.svg"><img src="docs/assets/lumix-hero-en-light.svg" width="100%" alt="Lumix — Next-gen VPN client"></picture>
 
 <br />
 
@@ -18,7 +18,7 @@ Free open-source VPN client in the Material 3 Expressive style for Android, Andr
 
 <br />
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/lumix-features-dark.svg"><img src="docs/assets/lumix-features-light.svg" width="100%" alt="Lumix Key Features"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/lumix-features-en-dark.svg"><img src="docs/assets/lumix-features-en-light.svg" width="100%" alt="Lumix Key Features"></picture>
 
 <p>
   <a href="https://querr-dev.github.io/Lumix/"><b>Website</b></a>

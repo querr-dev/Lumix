@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="156" viewBox="0 0 840 156" role="img" aria-label="Lumix key features">
+  <rect width="840" height="156" rx="28" fill="#eeebf4"/>
+  
+    <rect x="16" y="16" width="260" height="124" rx="22" fill="#e4dfee"/>
+    <rect x="34" y="30" width="145" height="24" rx="8" fill="#e3dcf8"/>
+    <text x="44" y="46" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#1F1341">Cores &amp; protocols</text>
+    <text x="34" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#181622">sing-box &amp; Xray-core</text>
+    <text x="34" y="102" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#524a62">VLESS REALITY, XHTTP,</text>
+    <text x="34" y="120" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#524a62">Hysteria 2, TUIC, WireGuard</text>
+    <rect x="290" y="16" width="260" height="124" rx="22" fill="#e4dfee"/>
+    <rect x="308" y="30" width="121" height="24" rx="8" fill="#dfd9e8"/>
+    <text x="318" y="46" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#262033">Unified design</text>
+    <text x="308" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#181622">Material 3 Expressive</text>
+    <text x="308" y="102" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#524a62">Spring animations, Monet,</text>
+    <text x="308" y="120" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#524a62">theme builder &amp; wallpapers</text>
+    <rect x="564" y="16" width="260" height="124" rx="22" fill="#e4dfee"/>
+    <rect x="582" y="30" width="121" height="24" rx="8" fill="#f4dde7"/>
+    <text x="592" y="46" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#181622">Routing</text>
+    <text x="582" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#181622">Smart ping &amp; rules</text>
+    <text x="582" y="102" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#524a62">Bypass RU &amp; LAN, LTE filter,</text>
+    <text x="582" y="120" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#524a62">auto-updates with SHA-256</text>
+</svg>
