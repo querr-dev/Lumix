@@ -1,129 +1,92 @@
+# Lumix
+
+Free open-source VPN client in the Material 3 Expressive style for Android, Android TV, Windows, macOS, and Linux (Beta). Powered by `sing-box` and `Xray`.
+
 <div align="center">
 
-<img src="docs/assets/banner.png" alt="Lumix — Modern Material 3 Expressive VPN Client" width="100%" />
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/lumix-hero-dark.svg"><img src="docs/assets/lumix-hero-light.svg" width="100%" alt="Lumix — Next-gen VPN client"></picture>
 
 <br />
 
-[![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
-[![Android TV](https://img.shields.io/badge/Android_TV-7.0%2B-4285F4?style=for-the-badge&logo=androidtv&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
-[![Windows](https://img.shields.io/badge/Windows-10%2F11_x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
-[![macOS](https://img.shields.io/badge/MACOS-12.0+-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
-[![Linux](https://img.shields.io/badge/Linux-Install_Guide-1793D1?style=for-the-badge&logo=linux&logoColor=white)](README_LINUX.md)
-[![Core](https://img.shields.io/badge/Core-sing--box_%7C_Xray-8E7CC3?style=for-the-badge)](https://github.com/SagerNet/sing-box)
-[![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
-[![Telegram Channel](https://img.shields.io/badge/Telegram-Channel-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/lumix_dev)
-[![Support](https://img.shields.io/badge/Support-DonationAlerts-F57C00?style=for-the-badge)](https://www.donationalerts.com/r/querrka)
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/lumix-platforms-dark.svg"><img src="docs/assets/lumix-platforms-light.svg" width="100%" alt="Lumix Platforms"></picture>
 
-[Русский](README.md) · **English**
+<br />
 
-**Lumix** (`app.querr.lumix`) is a fast, modern, and minimalist VPN client crafted in the **Material 3 Expressive** aesthetic for **Android**, **Android TV**, **Windows**, **macOS**, and **Linux (Beta)**.
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/lumix-features-dark.svg"><img src="docs/assets/lumix-features-light.svg" width="100%" alt="Lumix Key Features"></picture>
 
-[Download Latest Release](https://github.com/querr-dev/Lumix/releases/latest) · [Linux Install Guide](README_LINUX.md) · [Report an Issue](https://github.com/querr-dev/Lumix/issues) · [Support the Project](https://www.donationalerts.com/r/querrka)
+<p>
+  <a href="https://querr-dev.github.io/Lumix/"><b>Website</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/querr-dev/Lumix/releases/latest">Releases</a>
+  &nbsp;·&nbsp;
+  <a href="README_LINUX.md">Linux</a>
+  &nbsp;·&nbsp;
+  <a href="https://t.me/lumix_dev">Telegram</a>
+  &nbsp;·&nbsp;
+  <a href="https://t.me/lumix_support_bot">Support</a>
+  &nbsp;·&nbsp;
+  <a href="README.md">Русский</a>
+</p>
 
 </div>
 
 ---
 
-## Features
+## About installation warnings
 
-- **Unified design and user experience across every device** — fluid Material 3 Expressive spring animations, morphing connection button, live wavy traffic indicator, and instant UI responsiveness.
-- **Broad protocol support:**
-  - `VLESS` (`REALITY`, `TLS`, `WebSocket`, `gRPC`, `HTTPUpgrade`, `XHTTP` / `SplitHTTP`)
-  - `Hysteria 2` / `Hysteria` (full-speed UDP/QUIC without artificial bandwidth caps)
-  - `TUIC`, `Trojan`, `VMess`, `Shadowsocks`, `WireGuard` (URIs and `.conf` files), `SOCKS5`, `HTTP(S)`
-- **First-class subscription support:**
-  - Displays used and total traffic, expiration date, provider descriptions/announcements, and quick action buttons for the subscription portal and support channel (including Telegram).
-  - Optional device `HWID` & OS info headers (enabled by default for device-bound panels, easily toggled off in Settings), scheduled background sync, and refresh on launch.
-- **Smart latency testing & auto-select:**
-  - Real latency measurements (TCP and proxy URL-test, including accurate QUIC/UDP probing).
-  - Automatic filtering of special/mobile LTE bypass routes during auto-selection, plus one-tap manual per-server exclusion/inclusion.
-- **Flexible routing modes:**
-  - *All Traffic* — tunnel all network connections.
-  - *Bypass RU & LAN* — direct routing for local network and regional addresses.
-  - *Per-App Split Tunneling* — route only selected apps or exclude specific apps (Android packages or Windows `.exe` processes).
-- **Built-in automatic updates:**
-  - Automatic and manual update checks powered by a lightweight `update.json` manifest with `SHA-256` integrity verification, in-app download progress, and one-click installation.
+These are standard system notifications for apps distributed directly through GitHub (without a paid Apple Developer certificate and outside Google Play). Lumix is fully open source under **GPL-3.0**, and **SHA-256** checksums for every release file are published in [`update.json`](update.json) and on the release page.
+
+- **macOS (Gatekeeper):** if macOS says *"Apple could not verify Lumix is free of malware"*:
+  1. Click **Done**.
+  2. Open **System Settings → Privacy & Security** and click **Open Anyway**.
+  3. Or run in Terminal:
+     ```bash
+     sudo xattr -rd com.apple.quarantine /Applications/Lumix.app
+     ```
+- **Android (Google Play Protect):** if a warning appears while installing the APK, tap **More details → Install anyway**.
 
 ---
+
+## Features
+
+- **Unified interface across all devices** — spring animations in Material 3 Expressive, morphing connect button, live traffic wave, and instant responsiveness.
+- **Protocols:** `VLESS` (`REALITY`, `TLS`, `WebSocket`, `gRPC`, `HTTPUpgrade`, `XHTTP` / `SplitHTTP`), `Hysteria 2` / `Hysteria`, `TUIC`, `Trojan`, `VMess`, `Shadowsocks`, `WireGuard` (URIs and `.conf`), `SOCKS5`, `HTTP(S)`.
+- **Subscriptions:** remaining/total traffic, expiration date, provider announcements and quick buttons, `HWID` header support (toggleable), subscription renaming, background auto-refresh.
+- **Smart ping & auto-select:** real latency checks (TCP and proxy URL-test), automatic filtering for LTE/special routes, manual server exclusion.
+- **Flexible routing:** *All traffic*, *Bypass RU & LAN*, *Per-app* (split tunneling on Android and by `.exe` on Windows).
+- **Auto-updates:** lightweight `update.json` manifest with `SHA-256` verification, in-app download, and one-click install.
 
 ## Platforms
 
-### Android (Phones & Tablets)
-- Release package: **`Lumix-<version>-release.apk`** (`arm64-v8a` & `armeabi-v7a`, Android 8.0+).
-- Instant import of subscriptions and proxy keys from clipboard, local files (`.conf`, `.json`, `.txt`), deep links, and the built-in camera QR scanner.
-- **Quick Settings Tile** — toggle your VPN connection in a single tap straight from the Android notification shade.
-- Per-app split tunneling (*Allowlist* and *Blocklist* modes).
+| Platform | File | Highlights |
+| --- | --- | --- |
+| **Android** (8.0+) | `Lumix-<version>-release.apk` | `arm64-v8a` / `armeabi-v7a`, QR scanner, Quick Settings tile, per-app split tunneling |
+| **Android TV** (7.0+) | `LumixTV-<version>-release.apk` | Lightweight `armeabi-v7a` build, D-pad remote control, QR subscription transfer |
+| **Windows** (10/11 x64) | `Lumix-Windows-Setup.exe` | `sing-box` & `Xray (Beta)`, system proxy and `Wintun` TUN, tray menu, `Ctrl+K` / `Ctrl+P` / `Ctrl+R` |
+| **macOS** (12.0+) | `Lumix-macOS-x64.dmg` | System proxy and `utun` TUN, `lumix://`, QR transfer, Apple Shortcuts, `⌘K` / `⌘P` / `⌘R` |
+| **Linux** (Beta) | `Lumix-Linux-x64.tar.gz` | Arch / CachyOS · KDE Plasma, Wayland / XWayland, KDE Monet accent, TUN (`/dev/net/tun`). [Guide](README_LINUX.md) |
 
-### Android TV (TVs & Streaming Boxes)
-- Dedicated lightweight package: **`LumixTV-<version>-release.apk`** *(also compatible with manual sideloading as `apptv-realese.apk`; optimized for `armeabi-v7a` for a compact footprint across both 32-bit and 64-bit Android TV 7.0+ devices)*.
-- **Instant QR Subscription Pairing:** scan the on-screen TV QR code using the **Lumix** mobile app over your local network (Wi-Fi / Ethernet) to transfer subscriptions in seconds — no tedious URL typing with a TV remote.
-- **Full D-pad Remote Navigation:** purpose-built 10-foot interface with rail navigation, clear focus highlights, dedicated remote-friendly auto-select exclusion buttons, and on-screen QR codes for external links.
+## Customization
 
-### Windows (10 / 11 x64)
-- Branded installer: **`Lumix-Windows-Setup.exe`**
-  - Default installation path: `C:\Program Files\Querr\Lumix`
-  - User data, subscriptions, themes, and logs: `%LOCALAPPDATA%\Querr\Lumix`
-  - One-click silent self-updating with automatic restart.
-- **Selectable core engine in Settings:**
-  1. **`sing-box` (Default)** — the primary recommended core natively supporting `VLESS`, `Hysteria / Hysteria 2`, `TUIC`, `WireGuard`, `Trojan`, `VMess`, and `Shadowsocks`.
-  2. **`Xray (Beta)`** — optional `Xray-core` engine marked as *Beta* in Settings (along with transparent native handling of `XHTTP` / `SplitHTTP` transports).
-- **Two Windows tunnel modes:**
-  - *System Proxy* (`127.0.0.1:2080`) — lightweight proxy mode without virtual network adapters.
-  - *TUN Interface (`Wintun`)* — system-wide Layer 3 virtual adapter handling all TCP/UDP/QUIC traffic with routing-loop protection and `.exe` split tunneling.
-- Modern Material 3 system tray popup and global shortcuts: `Ctrl+K` (connect/disconnect), `Ctrl+P` (ping servers), `Ctrl+R` (refresh subscriptions).
+Under **Settings → Themes & Wallpaper**:
 
-### macOS (12.0+)
-- Branded disk image **`Lumix-macOS-x64.dmg`** bundling `sing-box`, `Xray`, `geoip.dat` / `geosite.dat`, and native macOS integration.
-- **System Proxy (`networksetup`) and TUN (`utun`)** with one-time privileged helper setup (zero password prompts on subsequent connects/disconnects).
-- Native macOS dark mode & accent color sync, `lumix://` URL scheme, QR sharing & scanning, `⌘K` / `⌘P` / `⌘R` shortcuts, and **Apple Shortcuts** integration.
+- **Material You Expressive & Classic styles** — system, dark, and light themes, with a separate **Dynamic colors (Monet)** toggle.
+- **Theme builder** — 2D HSV palette, quick presets, live home screen preview, `.json` export/import.
+- **In-app wallpaper** — global or per-theme, with adjustable dimming.
+- **App icon switcher on Android** — 4 built-in dark icons with an optional **Monet** toggle for the icon.
 
-### Linux (Arch Linux / CachyOS · KDE Plasma · Beta)
-- Native Compose Multiplatform / Skia build with the exact 1:1 UI, **Wayland / XWayland** support, **KDE Plasma Monet** accent color sync (`kdeglobals`), native `kdialog` file pickers, KDE system proxy (`kioslaverc`), and **TUN mode** via `/dev/net/tun` (`cap_net_admin` / `pkexec`).
-- Standard XDG directories: `~/.config/lumix` and `~/.local/share/lumix`.
-- 👉 **[Linux Installation & Build Guide (README_LINUX.md)](README_LINUX.md)**
+## Credits
 
----
+- **[SagerNet / nekohasekai](https://github.com/SagerNet/sing-box)** — `sing-box` core.
+- **[Project X / XTLS](https://github.com/XTLS/Xray-core)** — `Xray-core` engine and `VLESS`, `REALITY`, `XHTTP`.
+- **[Hiddify](https://github.com/hiddify)** — open-source `libbox` integration work on Android.
+- **[WireGuard Project](https://www.wintun.net/)** — `Wintun` virtual network adapter driver for Windows.
 
-## Customization: Themes, Wallpapers & App Icons
-
-Navigate to **Settings → Themes & Wallpapers** to tailor every visual detail:
-
-- **Visual styles & Monet switch:**
-  - Built-in **Material You Expressive** and **Classic Strict** presets (System, Dark, and Light).
-  - Dedicated **Dynamic Colors (Monet)** toggle — enjoy the full Material You Expressive layout either adapted to your device's system wallpaper/accent color or with Monet turned off using Lumix's signature indigo palette.
-- **Custom Theme Editor:**
-  - Build your own themes with an interactive 2D HSV color picker, quick color presets, style toggles, and a live mini-dashboard preview.
-- **JSON Theme Export & Import:**
-  - Export any custom theme to a `.json` file and share or import it across Android phones, tablets, and Windows PCs.
-- **In-App Wallpapers:**
-  - Set custom background images globally or per custom theme with smooth scrim brightness/opacity control.
-- **Launcher Icon Switcher & Icon Monet Toggle:**
-  - Choose from 4 built-in dark launcher icons on Android using Lumix's signature palette by default, with an optional **Dynamic Colors (Monet)** switch to adapt the launcher icon to your system wallpaper whenever desired.
-
----
-
-## Credits & Acknowledgments
-
-**Lumix** stands on the shoulders of great open-source software. Special thanks to the authors and maintainers of the core components used in this project:
-
-- **[SagerNet / nekohasekai](https://github.com/SagerNet/sing-box)** — for the universal, high-performance **[sing-box](https://github.com/SagerNet/sing-box)** proxy platform.
-- **[Project X / XTLS](https://github.com/XTLS/Xray-core)** — for **[Xray-core](https://github.com/XTLS/Xray-core)** and advancing modern protocols such as `VLESS`, `REALITY`, and `XHTTP`.
-- **[Hiddify](https://github.com/hiddify)** — for open-source Android `libbox` integration libraries.
-- **[WireGuard Project](https://www.wintun.net/)** — for the high-performance **Wintun** Layer 3 TUN driver for Windows.
-
----
-
-## Support the Project
-
-If you find **Lumix** useful, you can support ongoing development and future releases:
+## Support the project
 
 - **DonationAlerts:** [donationalerts.com/r/querrka](https://www.donationalerts.com/r/querrka)
-- Give the repository a ⭐ on [GitHub](https://github.com/querr-dev/Lumix) to help more people discover it!
-
----
+- If you find Lumix useful, feel free to leave a ⭐ star on [GitHub](https://github.com/querr-dev/Lumix).
 
 ## License
 
-Copyright © 2026 **[Querr](https://github.com/querr-dev)**.
-
-This project is licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**. Any distribution of modified versions or derivative works must preserve original copyright attribution and be released as open-source software under the same `GPL-3.0` license.
+Copyright © 2026 **[Querr](https://github.com/querr-dev)**. Licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.
