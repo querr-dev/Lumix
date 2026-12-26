@@ -261,35 +261,86 @@
       align-items: center;
       justify-content: center;
       position: relative;
+      transition: background 0.35s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .power-ring::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      transition: border-color 0.35s ease, transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.35s ease;
+      opacity: 0;
+      transform: scale(0.9);
+      pointer-events: none;
+    }
+    .preview-card.is-connected .power-ring {
+      background: var(--primary-container);
+    }
+    .preview-card.is-connected .power-ring::before {
+      border-color: #BEB2EA;
+      opacity: 0.45;
+      transform: scale(1.08);
+      animation: lumixPulse 2.4s ease-in-out infinite;
+    }
+    @keyframes lumixPulse {
+      0%, 100% { transform: scale(1.04); opacity: 0.35; }
+      50% { transform: scale(1.13); opacity: 0.12; }
     }
     .power-core {
       width: 108px;
       height: 108px;
+      border: none;
       border-radius: 999px;
-      background: linear-gradient(135deg, #BEB2EA, #B1A8C3 55%, #D29FB6);
-      color: #1F1341;
+      background: var(--surface-highest);
+      color: var(--on-surface-variant);
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: transform 0.2s ease;
+      cursor: pointer;
+      position: relative;
+      z-index: 1;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.35s ease, color 0.25s ease, box-shadow 0.35s ease;
     }
-    .preview-card:hover .power-core { transform: scale(1.05); }
+    .power-core:hover { transform: scale(1.06); }
+    .power-core:active { transform: scale(0.94); }
+    .power-core:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+    .preview-card.is-connected .power-core {
+      background: linear-gradient(135deg, #BEB2EA, #B1A8C3 55%, #D29FB6);
+      color: #1F1341;
+      box-shadow: 0 12px 32px rgba(190, 178, 234, 0.32);
+    }
     .status-chip {
       display: inline-flex;
       align-items: center;
       gap: 8px;
       padding: 6px 14px;
       border-radius: 999px;
-      background: var(--ok-bg);
-      color: var(--ok);
+      background: var(--surface-high);
+      color: var(--on-surface-variant);
       font-size: 0.85rem;
       font-weight: 700;
+      transition: background 0.25s ease, color 0.25s ease;
     }
     .status-dot {
       width: 8px;
       height: 8px;
       border-radius: 999px;
+      background: var(--on-surface-variant);
+      transition: background 0.25s ease;
+    }
+    .preview-card.is-connected .status-chip {
+      background: var(--ok-bg);
+      color: var(--ok);
+    }
+    .preview-card.is-connected .status-dot {
       background: var(--ok);
+    }
+    .preview-hint {
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--on-surface-variant);
+      opacity: 0.82;
     }
     .preview-meta {
       font-size: 0.84rem;
@@ -512,17 +563,18 @@
         </div>
       </div>
 
-      <div class="preview-card" aria-hidden="true">
+      <div class="preview-card" id="preview-card">
         <div class="power-ring">
-          <div class="power-core">
+          <button class="power-core" id="power-btn" type="button" aria-pressed="false" aria-label="Демо-кнопка подключения Lumix">
             <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
               <path d="M12 3v8"/>
               <path d="M6.8 6.8a7.5 7.5 0 1 0 10.4 0"/>
             </svg>
-          </div>
+          </button>
         </div>
-        <span class="status-chip"><span class="status-dot"></span>Подключено</span>
+        <span class="status-chip"><span class="status-dot"></span><span id="status-text">Отключено</span></span>
         <span class="preview-meta">VLESS · REALITY · sing-box / Xray</span>
+        <span class="preview-hint">Нажми — она живая</span>
       </div>
     </section>
 
@@ -645,6 +697,15 @@
         const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
         root.setAttribute('data-theme', next);
         localStorage.setItem('lumix-theme', next);
+      });
+
+      const previewCard = document.getElementById('preview-card');
+      const powerBtn = document.getElementById('power-btn');
+      const statusText = document.getElementById('status-text');
+      powerBtn.addEventListener('click', () => {
+        const connected = previewCard.classList.toggle('is-connected');
+        powerBtn.setAttribute('aria-pressed', String(connected));
+        statusText.textContent = connected ? 'Подключено' : 'Отключено';
       });
 
       fetch('https://raw.githubusercontent.com/querr-dev/Lumix/main/update.json')
