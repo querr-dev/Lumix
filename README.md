@@ -8,7 +8,13 @@
 
 <br />
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/lumix-platforms-dark.svg"><img src="docs/assets/lumix-platforms-light.svg" width="100%" alt="Платформы Lumix"></picture>
+<p>
+<a href="https://github.com/querr-dev/Lumix/releases/download/v2.1.1/Lumix-2.1.1-release.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/lumix-plat-android-dark.svg"><img src="docs/assets/lumix-plat-android-light.svg" width="19%" alt="Скачать Lumix для Android"></picture></a>
+<a href="https://github.com/querr-dev/Lumix/releases/download/v2.1.1/LumixTV-2.1.1-release.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/lumix-plat-tv-dark.svg"><img src="docs/assets/lumix-plat-tv-light.svg" width="19%" alt="Скачать Lumix для Android TV"></picture></a>
+<a href="https://github.com/querr-dev/Lumix/releases/latest/download/Lumix-Windows-Setup.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/lumix-plat-windows-dark.svg"><img src="docs/assets/lumix-plat-windows-light.svg" width="19%" alt="Скачать Lumix для Windows"></picture></a>
+<a href="https://github.com/querr-dev/Lumix/releases/latest/download/Lumix-macOS-x64.dmg"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/lumix-plat-macos-dark.svg"><img src="docs/assets/lumix-plat-macos-light.svg" width="19%" alt="Скачать Lumix для macOS"></picture></a>
+<a href="https://github.com/querr-dev/Lumix/releases/latest/download/Lumix-Linux-x64.tar.gz"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/lumix-plat-linux-dark.svg"><img src="docs/assets/lumix-plat-linux-light.svg" width="19%" alt="Скачать Lumix для Linux (Beta)"></picture></a>
+</p>
 
 <br />
 

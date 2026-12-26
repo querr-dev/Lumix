@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="96" viewBox="0 0 160 96" role="img" aria-label="macOS — DMG · 12+">
+  <rect width="160" height="96" rx="20" fill="#221e30"/>
+  <text x="16" y="34" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2effa">macOS</text>
+  <text x="16" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#B1A8C3">DMG · 12+</text>
+  <rect x="16" y="64" width="128" height="22" rx="8" fill="#2f2450"/>
+  <text x="80" y="79" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#ebe6fc">utun TUN</text>
+</svg>
