@@ -4,15 +4,15 @@
 
 <div align="center">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg"><img src="docs/assets/hero-light.svg" width="100%" alt="Lumix — VPN-клиент нового поколения"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/lumix-hero-dark.svg"><img src="docs/assets/lumix-hero-light.svg" width="100%" alt="Lumix — VPN-клиент нового поколения"></picture>
 
 <br />
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/platforms-dark.svg"><img src="docs/assets/platforms-light.svg" width="100%" alt="Платформы Lumix"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/lumix-platforms-dark.svg"><img src="docs/assets/lumix-platforms-light.svg" width="100%" alt="Платформы Lumix"></picture>
 
 <br />
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/features-dark.svg"><img src="docs/assets/features-light.svg" width="100%" alt="Ключевые особенности Lumix"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/lumix-features-dark.svg"><img src="docs/assets/lumix-features-light.svg" width="100%" alt="Ключевые особенности Lumix"></picture>
 
 <p>
   <a href="https://querr-dev.github.io/Lumix/"><b>Сайт</b></a>
