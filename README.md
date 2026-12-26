@@ -1,24 +1,29 @@
 <div align="center">
 
-<img src="docs/assets/banner.png" alt="Lumix — Modern Material 3 Expressive VPN Client" width="100%" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg" />
+  <img src="docs/assets/hero-light.svg" alt="Lumix — Material 3 Expressive VPN Client" width="100%" />
+</picture>
 
 <br />
 
-[![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
-[![Android TV](https://img.shields.io/badge/Android_TV-7.0%2B-4285F4?style=for-the-badge&logo=androidtv&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
-[![Windows](https://img.shields.io/badge/Windows-10%2F11_x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
-[![macOS](https://img.shields.io/badge/MACOS-12.0+-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/querr-dev/Lumix/releases/latest)
-[![Linux](https://img.shields.io/badge/Linux-%D0%A3%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B0-1793D1?style=for-the-badge&logo=linux&logoColor=white)](README_LINUX.md)
-[![Core](https://img.shields.io/badge/Core-sing--box_%7C_Xray-8E7CC3?style=for-the-badge)](https://github.com/SagerNet/sing-box)
-[![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
-[![Telegram-канал](https://img.shields.io/badge/Telegram-%D0%9A%D0%B0%D0%BD%D0%B0%D0%BB-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/lumix_dev)
-[![Support](https://img.shields.io/badge/Поддержать-DonationAlerts-F57C00?style=for-the-badge)](https://www.donationalerts.com/r/querrka)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/platforms-dark.svg" />
+  <img src="docs/assets/platforms-light.svg" alt="Платформы Lumix: Android, Android TV, Windows, macOS, Linux" width="100%" />
+</picture>
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/features-dark.svg" />
+  <img src="docs/assets/features-light.svg" alt="Возможности Lumix" width="100%" />
+</picture>
+
+<br />
 
 **Русский** · [English](README.en.md)
 
-**Lumix** (`app.querr.lumix`) — быстрый, современный и минималистичный VPN-клиент в эстетике **Material 3 Expressive** для **Android**, **Android TV**, **Windows**, **macOS** и **Linux (Beta)**.
-
-[Скачать последнюю версию](https://github.com/querr-dev/Lumix/releases/latest) · [Установка на Linux](README_LINUX.md) · [Сообщить об ошибке](https://github.com/querr-dev/Lumix/issues) · [Поддержать проект](https://www.donationalerts.com/r/querrka)
+[Скачать последнюю версию](https://github.com/querr-dev/Lumix/releases/latest) · [Установка на Linux](README_LINUX.md) · [Telegram @lumix_dev](https://t.me/lumix_dev) · [Поддержка @lumix_support_bot](https://t.me/lumix_support_bot) · [Поддержать проект](https://www.donationalerts.com/r/querrka)
 
 </div>
 
