@@ -1,29 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="840" height="120" viewBox="0 0 840 120" role="img" aria-label="Платформы Lumix">
-  <rect width="840" height="120" rx="26" fill="#1b1921"/>
+  <rect width="840" height="120" rx="26" fill="#181622"/>
   
-    <rect x="15" y="14" width="154" height="92" rx="18" fill="#26232e"/>
-    <text x="31" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#eae7f2">Android</text>
-    <text x="31" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#bcb5c9">APK · 8.0+</text>
-    <rect x="31" y="74" width="122" height="22" rx="8" fill="#453a6b"/>
-    <text x="92.0" y="89" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#e8e0ff">arm64 / v7a</text>
-    <rect x="179" y="14" width="154" height="92" rx="18" fill="#26232e"/>
-    <text x="195" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#eae7f2">Android TV</text>
-    <text x="195" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#bcb5c9">APK · 7.0+</text>
-    <rect x="195" y="74" width="122" height="22" rx="8" fill="#453a6b"/>
-    <text x="256.0" y="89" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#e8e0ff">D-pad + QR</text>
-    <rect x="343" y="14" width="154" height="92" rx="18" fill="#26232e"/>
-    <text x="359" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#eae7f2">Windows</text>
-    <text x="359" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#bcb5c9">Setup EXE</text>
-    <rect x="359" y="74" width="122" height="22" rx="8" fill="#453a6b"/>
-    <text x="420.0" y="89" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#e8e0ff">Wintun TUN</text>
-    <rect x="507" y="14" width="154" height="92" rx="18" fill="#26232e"/>
-    <text x="523" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#eae7f2">macOS</text>
-    <text x="523" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#bcb5c9">DMG · 12+</text>
-    <rect x="523" y="74" width="122" height="22" rx="8" fill="#453a6b"/>
-    <text x="584.0" y="89" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#e8e0ff">utun TUN</text>
-    <rect x="671" y="14" width="154" height="92" rx="18" fill="#26232e"/>
-    <text x="687" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#eae7f2">Linux</text>
-    <text x="687" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#bcb5c9">tar.gz</text>
-    <rect x="687" y="74" width="122" height="22" rx="8" fill="#513844"/>
-    <text x="748.0" y="89" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#eae7f2">Beta · KDE</text>
+    <rect x="15" y="14" width="154" height="92" rx="18" fill="#221e30"/>
+    <text x="31" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2effa">Android</text>
+    <text x="31" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#B1A8C3">APK · 8.0+</text>
+    <rect x="31" y="74" width="122" height="22" rx="8" fill="#2f2450"/>
+    <text x="92.0" y="89" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#ebe6fc">arm64 / v7a</text>
+    <rect x="179" y="14" width="154" height="92" rx="18" fill="#221e30"/>
+    <text x="195" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2effa">Android TV</text>
+    <text x="195" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#B1A8C3">APK · 7.0+</text>
+    <rect x="195" y="74" width="122" height="22" rx="8" fill="#2f2450"/>
+    <text x="256.0" y="89" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#ebe6fc">D-pad + QR</text>
+    <rect x="343" y="14" width="154" height="92" rx="18" fill="#221e30"/>
+    <text x="359" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2effa">Windows</text>
+    <text x="359" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#B1A8C3">Setup EXE</text>
+    <rect x="359" y="74" width="122" height="22" rx="8" fill="#2f2450"/>
+    <text x="420.0" y="89" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#ebe6fc">Wintun TUN</text>
+    <rect x="507" y="14" width="154" height="92" rx="18" fill="#221e30"/>
+    <text x="523" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2effa">macOS</text>
+    <text x="523" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#B1A8C3">DMG · 12+</text>
+    <rect x="523" y="74" width="122" height="22" rx="8" fill="#2f2450"/>
+    <text x="584.0" y="89" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#ebe6fc">utun TUN</text>
+    <rect x="671" y="14" width="154" height="92" rx="18" fill="#221e30"/>
+    <text x="687" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2effa">Linux</text>
+    <text x="687" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#B1A8C3">tar.gz</text>
+    <rect x="687" y="74" width="122" height="22" rx="8" fill="#462f3b"/>
+    <text x="748.0" y="89" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#f2effa">Beta · KDE</text>
 </svg>

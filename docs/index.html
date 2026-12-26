@@ -47,43 +47,43 @@
 
   <style>
     :root {
-      --bg: #111015;
-      --surface: #1b1921;
-      --surface-high: #26232e;
-      --surface-highest: #312d3b;
-      --primary: #cbbdf6;
-      --on-primary: #2e2450;
-      --primary-container: #453a6b;
-      --on-primary-container: #e8e0ff;
-      --secondary-container: #393446;
-      --on-secondary-container: #dfd8ec;
-      --tertiary: #e8b4c9;
-      --tertiary-container: #513844;
-      --on-tertiary-container: #f9d8e4;
-      --on-surface: #eae7f2;
-      --on-surface-variant: #bcb5c9;
-      --outline: rgba(203, 189, 246, 0.14);
+      --bg: #12101a;
+      --surface: #181622;
+      --surface-high: #221e30;
+      --surface-highest: #2c273d;
+      --primary: #BEB2EA;
+      --on-primary: #1F1341;
+      --primary-container: #2f2450;
+      --on-primary-container: #ebe6fc;
+      --secondary-container: #302b3d;
+      --on-secondary-container: #e3dced;
+      --tertiary: #D29FB6;
+      --tertiary-container: #462f3b;
+      --on-tertiary-container: #f4dde7;
+      --on-surface: #f2effa;
+      --on-surface-variant: #B1A8C3;
+      --outline: rgba(190, 178, 234, 0.16);
       --ok: #8fd6a8;
-      --ok-bg: #1e3528;
+      --ok-bg: #1c3326;
     }
 
     html[data-theme="light"] {
-      --bg: #f8f6fc;
-      --surface: #efecf5;
-      --surface-high: #e6e2ee;
-      --surface-highest: #dbd5e6;
-      --primary: #5e4f91;
+      --bg: #f6f4fa;
+      --surface: #eeebf4;
+      --surface-high: #e4dfee;
+      --surface-highest: #d9d2e6;
+      --primary: #5a4a8f;
       --on-primary: #ffffff;
-      --primary-container: #e6deff;
-      --on-primary-container: #201447;
-      --secondary-container: #e1dce9;
-      --on-secondary-container: #282233;
-      --tertiary: #7c4b62;
-      --tertiary-container: #f9d8e4;
+      --primary-container: #e3dcf8;
+      --on-primary-container: #1F1341;
+      --secondary-container: #dfd9e8;
+      --on-secondary-container: #262033;
+      --tertiary: #8c5770;
+      --tertiary-container: #f4dde7;
       --on-tertiary-container: #3d1828;
-      --on-surface: #1d1a24;
-      --on-surface-variant: #4e475c;
-      --outline: rgba(94, 79, 145, 0.12);
+      --on-surface: #181622;
+      --on-surface-variant: #524a62;
+      --outline: rgba(90, 74, 143, 0.14);
       --ok: #1e6e40;
       --ok-bg: #d3f0dd;
     }
@@ -266,8 +266,8 @@
       width: 108px;
       height: 108px;
       border-radius: 999px;
-      background: linear-gradient(135deg, var(--primary), var(--tertiary));
-      color: var(--on-primary);
+      background: linear-gradient(135deg, #BEB2EA, #B1A8C3 55%, #D29FB6);
+      color: #1F1341;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -457,12 +457,33 @@
   <header class="nav">
     <div class="nav-inner">
       <a class="brand" href="https://querr-dev.github.io/Lumix/">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path d="M8 5.5v10.2c0 1.4 1.1 2.5 2.5 2.5h6" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="16.5" cy="8" r="1.8" fill="#fff"/>
-          </svg>
-        </span>
+        <svg width="34" height="34" viewBox="18 18 72 72" aria-label="Lumix Logo">
+          <defs>
+            <linearGradient id="navBg" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#1F1341"/>
+              <stop offset="1" stop-color="#181622"/>
+            </linearGradient>
+            <linearGradient id="navSq" x1="24" y1="24" x2="84" y2="84" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#BEB2EA"/>
+              <stop offset="0.55" stop-color="#B1A8C3"/>
+              <stop offset="1" stop-color="#D29FB6"/>
+            </linearGradient>
+            <linearGradient id="navSheen" x1="54" y1="26" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/>
+              <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+            </linearGradient>
+            <clipPath id="navMask"><rect x="18" y="18" width="72" height="72" rx="16"/></clipPath>
+          </defs>
+          <g clip-path="url(#navMask)">
+            <rect x="0" y="0" width="108" height="108" fill="url(#navBg)"/>
+            <path d="M34,24 H74 C80.6,24 84,27.4 84,34 V74 C84,80.6 80.6,84 74,84 H34 C27.4,84 24,80.6 24,74 V34 C24,27.4 27.4,24 34,24 Z" fill="url(#navSq)"/>
+            <path d="M34,26 H74 C79.5,26 82,28.5 82,34 V52 C68,45 46,45 26,56 V34 C26,28.5 28.5,26 34,26 Z" fill="url(#navSheen)"/>
+            <path d="M42,37 V65 C42,68.5 44.5,71 48,71 H67" fill="none" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M42,37 V65 C42,68.5 44.5,71 48,71 H67" fill="none" stroke="#FFFFFF" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="66.5" cy="45.5" r="6" fill="#FFFFFF" fill-opacity="0.35"/>
+            <circle cx="66.5" cy="45.5" r="3" fill="#FFFFFF"/>
+          </g>
+        </svg>
         <span>Lumix</span>
       </a>
       <nav class="nav-links" aria-label="Навигация">

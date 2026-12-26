@@ -1,22 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="840" height="156" viewBox="0 0 840 156" role="img" aria-label="Ключевые особенности Lumix">
-  <rect width="840" height="156" rx="28" fill="#1b1921"/>
+  <rect width="840" height="156" rx="28" fill="#181622"/>
   
-    <rect x="16" y="16" width="260" height="124" rx="22" fill="#26232e"/>
-    <rect x="34" y="30" width="145" height="24" rx="8" fill="#453a6b"/>
-    <text x="44" y="46" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#e8e0ff">Ядра и протоколы</text>
-    <text x="34" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#eae7f2">sing-box и Xray-core</text>
-    <text x="34" y="102" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#bcb5c9">VLESS REALITY, XHTTP,</text>
-    <text x="34" y="120" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#bcb5c9">Hysteria 2, TUIC, WireGuard</text>
-    <rect x="290" y="16" width="260" height="124" rx="22" fill="#26232e"/>
-    <rect x="308" y="30" width="121" height="24" rx="8" fill="#393446"/>
-    <text x="318" y="46" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#dfd8ec">Единый дизайн</text>
-    <text x="308" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#eae7f2">Material 3 Expressive</text>
-    <text x="308" y="102" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#bcb5c9">Пружинные анимации, Monet,</text>
-    <text x="308" y="120" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#bcb5c9">свой конструктор тем и обои</text>
-    <rect x="564" y="16" width="260" height="124" rx="22" fill="#26232e"/>
-    <rect x="582" y="30" width="121" height="24" rx="8" fill="#513844"/>
-    <text x="592" y="46" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#eae7f2">Маршрутизация</text>
-    <text x="582" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#eae7f2">Умный пинг и правила</text>
-    <text x="582" y="102" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#bcb5c9">Обход РФ и LAN, фильтр LTE,</text>
-    <text x="582" y="120" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#bcb5c9">автообновления по SHA-256</text>
+    <rect x="16" y="16" width="260" height="124" rx="22" fill="#221e30"/>
+    <rect x="34" y="30" width="145" height="24" rx="8" fill="#2f2450"/>
+    <text x="44" y="46" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#ebe6fc">Ядра и протоколы</text>
+    <text x="34" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#f2effa">sing-box и Xray-core</text>
+    <text x="34" y="102" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#B1A8C3">VLESS REALITY, XHTTP,</text>
+    <text x="34" y="120" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#B1A8C3">Hysteria 2, TUIC, WireGuard</text>
+    <rect x="290" y="16" width="260" height="124" rx="22" fill="#221e30"/>
+    <rect x="308" y="30" width="121" height="24" rx="8" fill="#302b3d"/>
+    <text x="318" y="46" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#e3dced">Единый дизайн</text>
+    <text x="308" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#f2effa">Material 3 Expressive</text>
+    <text x="308" y="102" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#B1A8C3">Пружинные анимации, Monet,</text>
+    <text x="308" y="120" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#B1A8C3">свой конструктор тем и обои</text>
+    <rect x="564" y="16" width="260" height="124" rx="22" fill="#221e30"/>
+    <rect x="582" y="30" width="121" height="24" rx="8" fill="#462f3b"/>
+    <text x="592" y="46" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#f2effa">Маршрутизация</text>
+    <text x="582" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#f2effa">Умный пинг и правила</text>
+    <text x="582" y="102" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#B1A8C3">Обход РФ и LAN, фильтр LTE,</text>
+    <text x="582" y="120" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#B1A8C3">автообновления по SHA-256</text>
 </svg>
