@@ -1,11 +1,25 @@
 # Lumix
 
-Бесплатный open-source VPN-клиент в стиле Material 3 Expressive для Android, Android TV, Windows, macOS и Linux (Beta). Работает на ядрах `sing-box` и `Xray` с поддержкой `VLESS REALITY / XHTTP`, `Hysteria 2`, `TUIC` и `WireGuard`.
+Бесплатный open-source VPN-клиент в стиле Material 3 Expressive для Android, Android TV, Windows, macOS и Linux (Beta). Работает на ядрах `sing-box` и `Xray`.
 
-<p align="center">
-  <a href="https://querr-dev.github.io/Lumix/"><b>Открыть сайт</b></a>
+<div align="center">
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg"><img src="docs/assets/hero-light.svg" width="100%" alt="Lumix — VPN-клиент нового поколения"></picture>
+
+<br />
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/platforms-dark.svg"><img src="docs/assets/platforms-light.svg" width="100%" alt="Платформы Lumix"></picture>
+
+<br />
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/features-dark.svg"><img src="docs/assets/features-light.svg" width="100%" alt="Ключевые особенности Lumix"></picture>
+
+<p>
+  <a href="https://querr-dev.github.io/Lumix/"><b>Сайт</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/querr-dev/Lumix/releases/latest">Скачать последний релиз</a>
+  <a href="https://github.com/querr-dev/Lumix/releases/latest">Релизы</a>
+  &nbsp;·&nbsp;
+  <a href="README_LINUX.md">Linux</a>
   &nbsp;·&nbsp;
   <a href="https://t.me/lumix_dev">Telegram</a>
   &nbsp;·&nbsp;
@@ -14,19 +28,9 @@
   <a href="README.en.md">English</a>
 </p>
 
-<p align="center"><a href="https://github.com/querr-dev/Lumix/stargazers"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/star-badge-dark.svg"><img src="docs/assets/star-badge-light.svg" width="680" alt="Поставить звезду Lumix на GitHub"></picture></a></p>
-
-<div align="center">
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg"><img src="docs/assets/hero-light.svg" width="100%" alt="Lumix — Material 3 Expressive VPN-клиент"></picture>
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/platforms-dark.svg"><img src="docs/assets/platforms-light.svg" width="100%" alt="Платформы Lumix: Android, Android TV, Windows, macOS, Linux"></picture>
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/features-dark.svg"><img src="docs/assets/features-light.svg" width="100%" alt="Возможности Lumix"></picture>
-
-<sub>Интерфейс карточек автоматически подстраивается под светлую или тёмную тему GitHub.</sub>
-
 </div>
+
+---
 
 ## О предупреждениях при установке
 
@@ -41,33 +45,35 @@
      ```
 - **Android (Google Play Protect):** при появлении предупреждения при установке APK нажмите **«Подробнее» → «Всё равно установить»**.
 
+---
+
 ## Возможности
 
-- **Единый интерфейс на всех устройствах** — плавные пружинные анимации Material 3 Expressive, морфинг-кнопка подключения, живая волна трафика и мгновенный отклик.
+- **Единый интерфейс на всех устройствах** — пружинные анимации Material 3 Expressive, морфинг-кнопка подключения, живая волна трафика и мгновенный отклик.
 - **Протоколы:** `VLESS` (`REALITY`, `TLS`, `WebSocket`, `gRPC`, `HTTPUpgrade`, `XHTTP` / `SplitHTTP`), `Hysteria 2` / `Hysteria`, `TUIC`, `Trojan`, `VMess`, `Shadowsocks`, `WireGuard` (ссылки и `.conf`), `SOCKS5`, `HTTP(S)`.
 - **Подписки:** остаток и лимит трафика, дата окончания, описание и кнопки от провайдера, передача `HWID` (можно отключить), переименование подписок, фоновое автообновление.
-- **Умный пинг и автовыбор:** реальный замер задержки (TCP и прокси URL-test), автофильтр LTE/специальных маршрутов, ручное исключение любого сервера.
+- **Умный пинг и автовыбор:** реальный замер задержки (TCP и прокси URL-test), автофильтр LTE и специальных маршрутов, ручное исключение любого сервера.
 - **Гибкая маршрутизация:** *Весь трафик*, *Обход РФ и LAN*, *Приложения* (раздельное туннелирование на Android и по `.exe` на Windows).
-- **Автообновления:** лёгкий манифест `update.json` с проверкой `SHA-256`, скачиванием внутри приложения и установкой в один клик.
+- **Автообновления:** легковесный манифест `update.json` с проверкой `SHA-256`, скачиванием внутри приложения и установкой в один клик.
 
 ## Платформы
 
 | Платформа | Файл | Особенности |
 | --- | --- | --- |
-| **Android** (8.0+) | `Lumix-<версия>-release.apk` | `arm64-v8a` / `armeabi-v7a`, QR-сканер, плитка в шторке, раздельное туннелирование по приложениям |
-| **Android TV** (7.0+) | `LumixTV-<версия>-release.apk` | Облегчённая сборка `armeabi-v7a`, управление с пульта (D-pad), перенос подписки по QR-коду |
-| **Windows** (10/11 x64) | `Lumix-Windows-Setup.exe` | Ядра `sing-box` и `Xray (Beta)`, системный прокси и `Wintun` TUN, трей, `Ctrl+K` / `Ctrl+P` / `Ctrl+R` |
+| **Android** (8.0+) | `Lumix-<версия>-release.apk` | `arm64-v8a` / `armeabi-v7a`, QR-сканер, плитка в шторке, раздельное туннелирование |
+| **Android TV** (7.0+) | `LumixTV-<версия>-release.apk` | Облегчённая сборка `armeabi-v7a`, управление с пульта (D-pad), перенос подписки по QR |
+| **Windows** (10/11 x64) | `Lumix-Windows-Setup.exe` | `sing-box` и `Xray (Beta)`, системный прокси и `Wintun` TUN, трей, `Ctrl+K` / `Ctrl+P` / `Ctrl+R` |
 | **macOS** (12.0+) | `Lumix-macOS-x64.dmg` | Системный прокси и `utun` TUN, `lumix://`, QR-перенос, Apple Shortcuts, `⌘K` / `⌘P` / `⌘R` |
-| **Linux** (Beta) | `Lumix-Linux-x64.tar.gz` | Arch / CachyOS · KDE Plasma, Wayland / XWayland, акцент Monet из KDE, TUN (`/dev/net/tun`). [Инструкция](README_LINUX.md) |
+| **Linux** (Beta) | `Lumix-Linux-x64.tar.gz` | Arch / CachyOS · KDE Plasma, Wayland / XWayland, Monet из KDE, TUN (`/dev/net/tun`). [Инструкция](README_LINUX.md) |
 
 ## Кастомизация
 
-В разделе **«Настройки → Темы и обои»** доступны:
+В разделе **«Настройки → Темы и обои»**:
 
 - **Material You Expressive и классический стиль** — системная, тёмная и светлая темы, отдельный переключатель **«Динамические цвета (Monet)»**.
-- **Конструктор тем** — 2D HSV-палитра, быстрые пресеты, живой предпросмотр главного экрана, экспорт и импорт в `.json`.
+- **Конструктор тем** — 2D HSV-палитра, быстрые пресеты, живой предпросмотр главного экрана, экспорт и импорт `.json`.
 - **Обои внутри приложения** — глобально или для конкретной темы, с регулировкой затемнения.
-- **Смена иконки на Android** — 4 встроенных тёмных значка и отдельный переключатель **Monet** для иконки.
+- **Смена иконки на Android** — 4 встроенных тёмных значка и переключатель **Monet** для иконки.
 
 ## Благодарности
 
@@ -79,7 +85,7 @@
 ## Поддержать проект
 
 - **DonationAlerts:** [donationalerts.com/r/querrka](https://www.donationalerts.com/r/querrka)
-- Поставьте звезду ⭐ репозиторию на [GitHub](https://github.com/querr-dev/Lumix), чтобы о проекте узнало больше людей.
+- Если проект оказался полезным, можно поставить ему звезду ⭐ на [GitHub](https://github.com/querr-dev/Lumix).
 
 ## Лицензия
 
