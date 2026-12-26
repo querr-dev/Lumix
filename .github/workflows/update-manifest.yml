@@ -13,6 +13,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: update-manifest
+  cancel-in-progress: false
+
 jobs:
   update-manifest:
     runs-on: ubuntu-latest
@@ -98,6 +102,7 @@ jobs:
           mac_entry = existing.get("macos", {"url": "", "sha256": "", "sizeBytes": 0})
           linux_entry = existing.get("linux", {"url": "", "sha256": "", "sizeBytes": 0})
 
+          updated_platforms = set()
           for asset in rel.get("assets", []):
               name = asset.get("name", "")
               url = asset.get("url", "")
@@ -106,24 +111,32 @@ jobs:
               browser_url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{raw_tag}/{name}"
               if lower.endswith(".apk") and ("tv" in lower):
                   tv_entry = download_and_hash(name, browser_url)
+                  updated_platforms.add("androidTv")
               elif lower.endswith(".apk"):
                   android_entry = download_and_hash(name, browser_url)
+                  updated_platforms.add("android")
               elif lower.endswith(".exe"):
                   win_entry = download_and_hash(name, browser_url)
+                  updated_platforms.add("windows")
               elif lower.endswith(".dmg"):
                   mac_entry = download_and_hash(name, browser_url)
+                  updated_platforms.add("macos")
               elif lower.endswith(".appimage") or ("linux" in lower and lower.endswith(".tar.gz")):
                   linux_entry = download_and_hash(name, browser_url)
+                  updated_platforms.add("linux")
 
-          # Preserve per-platform versionName: explicit override in release body
-          # (androidVersion / androidTvVersion / windowsVersion: X.Y.Z) wins,
-          # otherwise keep the value already stored in the existing block.
-          def with_platform_version(entry, existing_entry, body_key):
+          # Per-platform versionName:
+          # 1) Explicit override in release body (androidVersion / androidTvVersion / windowsVersion / macosVersion / linuxVersion: X.Y.Z)
+          # 2) If this release uploaded a new asset for that platform -> set to release version_name
+          # 3) Otherwise -> preserve existing platform versionName so other platforms are NOT prompted to update.
+          def with_platform_version(entry, existing_entry, body_key, platform_key):
               entry = dict(entry)
               ver = None
               mv = re.search(body_key + r"\s*:\s*([0-9]+\.[0-9]+\.[0-9]+)", body, re.IGNORECASE)
               if mv:
                   ver = mv.group(1)
+              elif platform_key in updated_platforms:
+                  ver = version_name
               elif isinstance(existing_entry, dict) and existing_entry.get("versionName"):
                   ver = existing_entry["versionName"]
               entry.pop("versionName", None)
@@ -131,11 +144,11 @@ jobs:
                   return {"versionName": ver, **entry}
               return entry
 
-          android_entry = with_platform_version(android_entry, existing.get("android"), "androidVersion")
-          tv_entry = with_platform_version(tv_entry, existing.get("androidTv"), "androidTvVersion")
-          win_entry = with_platform_version(win_entry, existing.get("windows"), "windowsVersion")
-          mac_entry = with_platform_version(mac_entry, existing.get("macos"), "macosVersion")
-          linux_entry = with_platform_version(linux_entry, existing.get("linux"), "linuxVersion")
+          android_entry = with_platform_version(android_entry, existing.get("android"), "androidVersion", "android")
+          tv_entry = with_platform_version(tv_entry, existing.get("androidTv"), "androidTvVersion", "androidTv")
+          win_entry = with_platform_version(win_entry, existing.get("windows"), "windowsVersion", "windows")
+          mac_entry = with_platform_version(mac_entry, existing.get("macos"), "macosVersion", "macos")
+          linux_entry = with_platform_version(linux_entry, existing.get("linux"), "linuxVersion", "linux")
 
           manifest = {
               "versionName": version_name,

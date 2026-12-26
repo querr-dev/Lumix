@@ -32,6 +32,7 @@ private const val DESKTOP_UPDATE_MANIFEST_FALLBACK_URL = "https://raw.githubuser
 
 @Serializable
 data class DesktopUpdatePlatformAsset(
+    val versionName: String? = null,
     val url: String = "",
     val sha256: String = "",
     val sizeBytes: Long = 0L,
@@ -144,7 +145,13 @@ class DesktopUpdateManager(
                         return@fold
                     }
 
-                    val isNewer = DesktopSemanticVersion.compare(manifest.versionName, LUMIX_DESKTOP_VERSION) > 0
+                    val platformAsset = when {
+                        DesktopPlatform.isMacOs -> manifest.macos
+                        DesktopPlatform.isLinux -> manifest.linux
+                        else -> manifest.windows
+                    }
+                    val targetVersion = platformAsset?.versionName?.takeIf { it.isNotBlank() } ?: manifest.versionName
+                    val isNewer = DesktopSemanticVersion.compare(targetVersion, LUMIX_DESKTOP_VERSION) > 0
                     if (!isNewer) {
                         _state.value = DesktopAppUpdateState.Idle
                         if (manual) {
@@ -153,16 +160,11 @@ class DesktopUpdateManager(
                         return@fold
                     }
 
-                    val platformAsset = when {
-                        DesktopPlatform.isMacOs -> manifest.macos
-                        DesktopPlatform.isLinux -> manifest.linux
-                        else -> manifest.windows
-                    }
                     val url = platformAsset?.url?.takeIf { it.isNotBlank() }
                     if (url == null) {
                         _state.value = DesktopAppUpdateState.Idle
                         if (manual) {
-                            onMessage("Найдена версия ${manifest.versionName}, но пакет для ${DesktopPlatform.osDisplayName} ещё не опубликован")
+                            onMessage("Найдена версия $targetVersion, но пакет для ${DesktopPlatform.osDisplayName} ещё не опубликован")
                         }
                         return@fold
                     }
@@ -170,8 +172,8 @@ class DesktopUpdateManager(
                     val mandatory = DesktopSemanticVersion.compare(manifest.minSupportedVersion, LUMIX_DESKTOP_VERSION) > 0
                     val available = DesktopAvailableUpdate(
                         currentVersion = LUMIX_DESKTOP_VERSION,
-                        latestVersion = manifest.versionName,
-                        changelog = manifest.changelog.ifBlank { "Доступна новая версия Lumix ${manifest.versionName} для ${DesktopPlatform.osDisplayName}." },
+                        latestVersion = targetVersion,
+                        changelog = manifest.changelog.ifBlank { "Доступна новая версия Lumix $targetVersion для ${DesktopPlatform.osDisplayName}." },
                         downloadUrl = url,
                         sha256 = platformAsset.sha256.trim(),
                         sizeBytes = platformAsset.sizeBytes,
