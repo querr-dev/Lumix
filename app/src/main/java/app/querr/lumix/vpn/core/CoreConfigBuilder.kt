@@ -158,9 +158,93 @@ class CoreConfigBuilder @Inject constructor() {
         return prettyJson.encodeToString(JsonObject.serializer(), root)
     }
 
-    private fun buildWireGuardEndpoint(profile: ServerProfile): JsonObject = buildJsonObject {
+    /**
+     * Builds a lightweight headless sing-box config (no `tun` inbound) that binds one local
+     * `mixed` HTTP/SOCKS listener per profile on `127.0.0.1`, routing each listener exclusively
+     * through its corresponding outbound/endpoint for genuine end-to-end URL latency probing.
+     */
+    fun buildProbeConfig(entries: List<ProbeEntry>): String {
+        val compactJson = Json { prettyPrint = false }
+        val root = buildJsonObject {
+            putJsonObject("log") {
+                put("level", "error")
+            }
+            putJsonObject("dns") {
+                putJsonArray("servers") {
+                    add(
+                        buildJsonObject {
+                            put("type", "udp")
+                            put("tag", "dns-direct")
+                            put("server", "77.88.8.8")
+                            put("server_port", 53)
+                        },
+                    )
+                }
+                put("final", "dns-direct")
+                put("strategy", "prefer_ipv4")
+            }
+            putJsonArray("inbounds") {
+                entries.forEach { entry ->
+                    add(
+                        buildJsonObject {
+                            put("type", "mixed")
+                            put("tag", "in-${entry.tag}")
+                            put("listen", "127.0.0.1")
+                            put("listen_port", entry.localPort)
+                        },
+                    )
+                }
+            }
+            val wgEntries = entries.filter { it.profile.protocol == ProtocolType.WIREGUARD }
+            if (wgEntries.isNotEmpty()) {
+                putJsonArray("endpoints") {
+                    wgEntries.forEach { entry ->
+                        add(buildWireGuardEndpoint(entry.profile, tag = entry.tag))
+                    }
+                }
+            }
+            putJsonArray("outbounds") {
+                entries.filterNot { it.profile.protocol == ProtocolType.WIREGUARD }.forEach { entry ->
+                    add(buildProxyOutbound(entry.profile, tag = entry.tag))
+                }
+                add(
+                    buildJsonObject {
+                        put("type", "direct")
+                        put("tag", "direct")
+                    },
+                )
+            }
+            putJsonObject("route") {
+                putJsonArray("rules") {
+                    entries.forEach { entry ->
+                        add(
+                            buildJsonObject {
+                                putJsonArray("inbound") { add("in-${entry.tag}") }
+                                put("outbound", entry.tag)
+                            },
+                        )
+                    }
+                }
+                put("final", "direct")
+                put("auto_detect_interface", true)
+                put("default_domain_resolver", "dns-direct")
+            }
+        }
+        return compactJson.encodeToString(JsonObject.serializer(), root)
+    }
+
+    data class ProbeEntry(
+        val profile: ServerProfile,
+        val tag: String,
+        val localPort: Int,
+    )
+
+    private fun buildWireGuardEndpoint(
+        profile: ServerProfile,
+        tag: String = "proxy",
+    ): JsonObject = buildJsonObject {
         put("type", "wireguard")
-        put("tag", "proxy")
+        put("tag", tag)
         put("private_key", profile.credential)
         val addresses = profile.extraParams["local_address"]
             ?.split(",")
@@ -200,8 +284,11 @@ class CoreConfigBuilder @Inject constructor() {
         }
     }
 
-    private fun buildProxyOutbound(profile: ServerProfile): JsonObject = buildJsonObject {
-        put("tag", "proxy")
+    private fun buildProxyOutbound(
+        profile: ServerProfile,
+        tag: String = "proxy",
+    ): JsonObject = buildJsonObject {
+        put("tag", tag)
         put("server", profile.serverAddress)
         put("server_port", profile.serverPort)
 

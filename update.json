@@ -1,32 +1,37 @@
 {
-  "versionName": "2.1.1",
+  "versionName": "2.1.2",
   "minSupportedVersion": "1.0.0",
-  "publishedAt": "2026-12-25T17:07:56Z",
-  "releasePageUrl": "https://github.com/querr-dev/Lumix/releases/tag/v2.1.1",
-  "changelog": "## Что нового в Lumix 2.1.1\n\n### Исправления и улучшения по отзывам с 4PDA\n- **Сортировка по пингу (Android):** исправлена ошибка, из-за которой узлы с таймаутом (`-1`) оказывались выше рабочих серверов — теперь они отображаются внизу списка.\n- **Переименование подписки (Android / Desktop):** в карточке подписки добавлена кнопка редактирования (карандаш) и диалог переименования на 4 языках (`ru / en / zh / ar`).\n- **Проверка пинга (Android):** в режимах `PROXY_GET` / `PROXY_HEAD` при неудачной HTTP-проверке больше не возвращается ложное значение TCP-ответа (`UNREACHABLE_LATENCY`).\n- **Поиск и сортировка по пингу (Desktop):** добавлены строка поиска серверов/протоколов и фильтр «По пингу» в разделе «Серверы».\n- **Документация и сайт:** добавлено пояснение о стандартных предупреждениях безопасности macOS (Gatekeeper) и Android (Play Protect) со способами обхода и проверкой SHA-256.\n- **Безопасность бота поддержки:** переменная `WEBHOOK_SECRET` в Cloudflare Worker сделана обязательной.\n\n---\n\n## Downloads\n- **Android:** `Lumix-2.1.1-release.apk` (`versionCode 14`)\n- **Android TV:** `LumixTV-2.1.1-release.apk` (`versionCode 14`)\n- **macOS (x64):** `Lumix-macOS-x64.dmg`\n- **Windows / Linux:** собираются автоматически и загружаются в этот релиз",
+  "publishedAt": "2026-12-27T23:36:00Z",
+  "releasePageUrl": "https://github.com/querr-dev/Lumix/releases/tag/v2.1.2",
+  "changelog": "## Что нового в Lumix 2.1.2\n\n### Исправления\n- **Честный пинг через `sing-box` (Android / Android TV):** убраны фиктивный прямой HTTP-запрос (`proxy = null`) и ошибочная проверка UDP-портов (`ConnectException` / порты `443` и `80`). Режимы `PROXY_GET` / `PROXY_HEAD` и протоколы Hysteria 2, TUIC, WireGuard теперь проверяются через временный headless-инстанс `sing-box` без `tun`.\n- **Режим пинга по умолчанию:** `PROXY_GET` вместо `TCP`. При активном VPN пинг не конфликтует с `command.sock` и не затирает сохранённые задержки.\n- **Утечка `NetworkCallback`:** корректное снятие коллбэков после каждого батча пинга.\n- **Android TV (экран QR):** сокращены подписи кнопок (`Обновить` и `Назад`, без переноса строк на `1280×720`).\n- **Windows-установщик:** версия больше не зафиксирована на `2.0.0` и передаётся автоматически через `/DMyAppVersion` в CI.\n\n---\n\n## Загрузки\n- **Android:** `Lumix-2.1.2-release.apk` (`versionCode 15`)\n- **Android TV:** `LumixTV-2.1.2-release.apk` (`versionCode 15`)\n- **macOS (x64):** `Lumix-macOS-x64.dmg`\n- **Windows / Linux:** собираются автоматически и загружаются в этот релиз",
   "android": {
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.1/Lumix-2.1.1-release.apk",
-    "sha256": "c179d8077cf5f42d8699ee4fa5a62b357e2c882800be3b255c0d4eb50f2a6d6f",
-    "sizeBytes": 91971538
+    "versionName": "2.1.2",
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.2/Lumix-2.1.2-release.apk",
+    "sha256": "862ebb2fc73b85ee975a3988c0f1d479608b4bbf42d6d2787dd1ce48dce7f974",
+    "sizeBytes": 91978461
   },
   "androidTv": {
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.1/LumixTV-2.1.1-release.apk",
-    "sha256": "c2df82cd076fc91cefda0b7a76ececcf5b001e8363739e94861c85b957589524",
-    "sizeBytes": 46369182
+    "versionName": "2.1.2",
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.2/LumixTV-2.1.2-release.apk",
+    "sha256": "7de43f9e57f848c8c346880497a5c91b29373be8cbeaf50fe63151e3a5175218",
+    "sizeBytes": 46379386
   },
   "windows": {
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.0/Lumix-Windows-Setup.exe",
-    "sha256": "514d8a5d88ecabd534274bc45c5d77a92d79477f16f572c7dd6c0e119fa312b8",
-    "sizeBytes": 136898969
+    "versionName": "2.1.1",
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.1/Lumix-Windows-Setup.exe",
+    "sha256": "f8dfe480d99de2b9475c40eb73eb77f561364f1f07a2f513fe810ca77a70ed06",
+    "sizeBytes": 136932418
   },
   "macos": {
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.1/Lumix-macOS-x64.dmg",
-    "sha256": "d2f3becac4612212363039d0cc6c3240a207a3e614edead7b0a2b56357f3bf19",
-    "sizeBytes": 160720491
+    "versionName": "2.1.2",
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.2/Lumix-macOS-x64.dmg",
+    "sha256": "6a30bb7c1e1648816645ca5ffbda9ca3142d18bdcda46e1f25c4d8b3030827d0",
+    "sizeBytes": 160728028
   },
   "linux": {
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.0/Lumix-Linux-x64.tar.gz",
-    "sha256": "728ce834a10123d9951d3f11db5c3757423e61d4c81bf807f691714de3633116",
-    "sizeBytes": 152047130
+    "versionName": "2.1.1",
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.1/Lumix-Linux-x64.tar.gz",
+    "sha256": "fe4f96af81eb49804bdff136f1392a7cba7b2cee07952bb6a0a40f36eaa79867",
+    "sizeBytes": 152082326
   }
 }

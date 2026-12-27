@@ -48,7 +48,7 @@ data class LumixSettings(
     val deviceHwid: String? = null,
     val sendDeviceInfo: Boolean = true,
     // Ping settings
-    val pingType: PingType = PingType.TCP,
+    val pingType: PingType = PingType.PROXY_GET,
     val pingTimeoutSeconds: Int = DEFAULT_PING_TIMEOUT_SECONDS,
     val pingTestUrl: String = DEFAULT_PING_TEST_URL,
     val autoSelectFastest: Boolean = false,
@@ -153,7 +153,7 @@ class SettingsDataStore @Inject constructor(
             sendDeviceInfo = prefs[Keys.SEND_DEVICE_INFO] ?: true,
             pingType = prefs[Keys.PING_TYPE]
                 ?.let { runCatching { PingType.valueOf(it) }.getOrNull() }
-                ?: PingType.TCP,
+                ?: PingType.PROXY_GET,
             pingTimeoutSeconds = (prefs[Keys.PING_TIMEOUT_SECONDS]
                 ?: LumixSettings.DEFAULT_PING_TIMEOUT_SECONDS).coerceIn(5, 15),
             pingTestUrl = prefs[Keys.PING_TEST_URL]

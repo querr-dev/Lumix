@@ -6,6 +6,7 @@ import app.querr.lumix.core.network.AutoSelectExclusionRules
 import app.querr.lumix.core.network.PingConfig
 import app.querr.lumix.core.network.PingEngine
 import app.querr.lumix.core.parser.ProxyUriParser
+import app.querr.lumix.vpn.core.LibboxRuntime
 import app.querr.lumix.data.local.datastore.LumixSettings
 import app.querr.lumix.data.local.datastore.PingType
 import app.querr.lumix.data.local.datastore.SettingsDataStore
@@ -314,6 +315,18 @@ class LumixRepositoryImpl @Inject constructor(
         if (targets.isEmpty()) return null
 
         val settings = settingsDataStore.settingsFlow.first()
+        val requiresProxyProbe = settings.pingType == PingType.PROXY_GET ||
+            settings.pingType == PingType.PROXY_HEAD ||
+            targets.any {
+                it.protocol == app.querr.lumix.domain.model.ProtocolType.HYSTERIA2 ||
+                    it.protocol == app.querr.lumix.domain.model.ProtocolType.TUIC ||
+                    it.protocol == app.querr.lumix.domain.model.ProtocolType.WIREGUARD
+            }
+        if (requiresProxyProbe && LibboxRuntime.isVpnActive()) {
+            // Avoid colliding on libbox command.sock or wiping saved latencies while VPN is connected.
+            return null
+        }
+
         val pingConfig = PingConfig(
             type = settings.pingType,
             timeoutSeconds = settings.pingTimeoutSeconds,

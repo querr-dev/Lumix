@@ -1352,7 +1352,12 @@ private fun TvQrPairingContent(
                     ) {
                         Icon(Icons.Rounded.Refresh, contentDescription = null)
                         Spacer(modifier = Modifier.width(10.dp))
-                        Text("Обновить QR-код", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            text = "Обновить",
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                 }
 
@@ -1368,7 +1373,12 @@ private fun TvQrPairingContent(
                         ) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
                             Spacer(modifier = Modifier.width(10.dp))
-                            Text("К подпискам", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = "Назад",
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
                     }
                 }

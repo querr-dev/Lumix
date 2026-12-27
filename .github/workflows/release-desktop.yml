@@ -62,7 +62,8 @@ jobs:
           if (-not $iscc) {
             $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           }
-          & $iscc "installer\LumixSetup.iss"
+          $ver = "${{ github.event.inputs.tag }}" -replace "^v", ""
+          & $iscc "/DMyAppVersion=$ver" "installer\LumixSetup.iss"
           if (-not (Test-Path "Lumix-Windows-Setup.exe")) {
             throw "Lumix-Windows-Setup.exe not produced"
           }

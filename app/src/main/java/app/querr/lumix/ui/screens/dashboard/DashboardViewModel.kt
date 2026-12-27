@@ -448,6 +448,15 @@ class DashboardViewModel @Inject constructor(
     fun onPingAll(subscriptionId: String? = null, autoSelectBest: Boolean = false) {
         if (isPinging.value) return
         viewModelScope.launch {
+            if (vpnStateManager.vpnState.value is VpnState.Connected || vpnStateManager.vpnState.value is VpnState.Connecting) {
+                val settings = repository.observeSettings().first()
+                if (settings.pingType == app.querr.lumix.data.local.datastore.PingType.PROXY_GET ||
+                    settings.pingType == app.querr.lumix.data.local.datastore.PingType.PROXY_HEAD
+                ) {
+                    _events.emit(DashboardEvent.ShowMessage("Отключите VPN для точной проверки серверов"))
+                    return@launch
+                }
+            }
             isPinging.value = true
             val best = repository.pingProfiles(
                 subscriptionId = subscriptionId,
