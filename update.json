@@ -1,9 +1,9 @@
 {
   "versionName": "2.1.2",
   "minSupportedVersion": "1.0.0",
-  "publishedAt": "2026-12-28T14:20:21Z",
+  "publishedAt": "2026-12-28T14:25:00Z",
   "releasePageUrl": "https://github.com/querr-dev/Lumix/releases/tag/v2.1.2",
-  "changelog": "## Что нового в Lumix 2.1.2\n\n### Исправления\n- **Честный пинг через `sing-box` (Android / Android TV):** переписан `PingEngine` — убраны фиктивный прямой HTTP-запрос (`proxy = null`) и ошибочная проверка UDP-портов с `ConnectException` и фолбэком на порты `443`/`80`. Режимы `PROXY_GET` и `PROXY_HEAD` (а также UDP/QUIC-протоколы Hysteria 2, TUIC и WireGuard) теперь проверяются через временный headless-инстанс `sing-box` без `tun` с валидацией каждого профиля.\n- **Режим пинга по умолчанию:** `PingType.PROXY_GET` вместо `TCP`. При активном VPN пинг не конфликтует с `command.sock` и не затирает сохранённые задержки (выводится уведомление).\n- **Утечка `NetworkCallback`:** исправлено снятие `NetworkCallback` после каждого батча проверки пинга.\n- **Android TV (экран QR-кода):** сокращены подписи кнопок (`Обновить` и `Назад`, `maxLines = 1`), чтобы текст не переносился на экранах `1280×720`.\n- **Windows-установщик (`Inno Setup`):** убрана жёстко заданная версия `2.0.0`, теперь версия передаётся автоматически через `/DMyAppVersion` при сборке релиза.\n\n---\n\n## Загрузки\n- **Android:** `Lumix-2.1.2-release.apk` (`versionCode 15`)\n- **Android TV:** `LumixTV-2.1.2-release.apk` (`versionCode 15`)\n- **macOS (x64):** `Lumix-macOS-x64.dmg`\n- **Windows / Linux:** собираются автоматически в GitHub Actions и загружаются в этот релиз",
+  "changelog": "## Что нового в Lumix 2.1.2\n\n### Исправления\n- **Честный пинг через `sing-box` (Android / Android TV):** убраны фиктивный прямой HTTP-запрос (`proxy = null`) и ошибочная проверка UDP-портов (`ConnectException` / порты `443` и `80`). Режимы `PROXY_GET` / `PROXY_HEAD` и протоколы Hysteria 2, TUIC, WireGuard теперь проверяются через временный headless-инстанс `sing-box` без `tun`.\n- **Режим пинга по умолчанию:** `PROXY_GET` вместо `TCP`. При активном VPN пинг не конфликтует с `command.sock` и не затирает сохранённые задержки.\n- **Утечка `NetworkCallback`:** корректное снятие коллбэков после каждого батча пинга.\n- **Android TV (экран QR):** сокращены подписи кнопок (`Обновить` и `Назад`, без переноса строк на `1280×720`).\n- **Windows-установщик:** версия больше не зафиксирована на `2.0.0` и передаётся автоматически через `/DMyAppVersion` в CI.\n\n---\n\n## Загрузки\n- **Android:** `Lumix-2.1.2-release.apk` (`versionCode 15`)\n- **Android TV:** `LumixTV-2.1.2-release.apk` (`versionCode 15`)\n- **Windows (x64):** `Lumix-Windows-Setup.exe`\n- **macOS (x64):** `Lumix-macOS-x64.dmg`\n- **Linux (Beta, x64):** `Lumix-Linux-x64.tar.gz`",
   "android": {
     "versionName": "2.1.2",
     "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.2/Lumix-2.1.2-release.apk",
@@ -17,10 +17,10 @@
     "sizeBytes": 46379386
   },
   "windows": {
-    "versionName": "2.1.1",
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.1/Lumix-Windows-Setup.exe",
-    "sha256": "f8dfe480d99de2b9475c40eb73eb77f561364f1f07a2f513fe810ca77a70ed06",
-    "sizeBytes": 136932418
+    "versionName": "2.1.2",
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.2/Lumix-Windows-Setup.exe",
+    "sha256": "3633632d52d081097a40959005bcd638ec42e13e0255cf7389dab2919bdec29e",
+    "sizeBytes": 136932992
   },
   "macos": {
     "versionName": "2.1.2",
@@ -29,9 +29,9 @@
     "sizeBytes": 160728028
   },
   "linux": {
-    "versionName": "2.1.1",
-    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.1/Lumix-Linux-x64.tar.gz",
-    "sha256": "fe4f96af81eb49804bdff136f1392a7cba7b2cee07952bb6a0a40f36eaa79867",
-    "sizeBytes": 152082326
+    "versionName": "2.1.2",
+    "url": "https://github.com/querr-dev/Lumix/releases/download/v2.1.2/Lumix-Linux-x64.tar.gz",
+    "sha256": "2935a689654ac9db20526c3b2d983bf266be973bf7e1f6f3a8de01f7ffbfc4bb",
+    "sizeBytes": 152079250
   }
 }
